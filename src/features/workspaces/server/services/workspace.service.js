@@ -1,5 +1,6 @@
 import "server-only";
 import { enqueue } from "../../../realtime/server/outbox.service.js";
+import { revokeContacts } from "../../../chat/server/revoke.js";
 import mongoose from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
 import { Workspace, Membership, Invitation, AuditLog, prepare } from "../models/workspace.model.js";
@@ -308,7 +309,10 @@ export async function execute(workspaceId, userId, command) {
         );
         target.status = { restore: "active", suspend: "suspended", remove: "removed" }[action];
       }
-      if (action === "remove") target.generation++;
+      if (action === "remove") {
+        await revokeContacts(workspaceId, target.userId, session);
+        target.generation++;
+      }
       target.version++;
       await target.save({ session });
       await Invitation.updateMany(

@@ -16,7 +16,7 @@ export function withApi(handler, { status = 200 } = {}) {
         process.env.ABLY_API_KEY &&
         request?.url &&
         request.method === "POST" &&
-        /^\/api\/v1\/workspaces\/[^/]+(?:\/(?:tasks|projects|time))?$/.test(
+        /^\/api\/v1\/workspaces\/[^/]+(?:\/(?:tasks|projects|time|chat))?$/.test(
           new URL(request.url).pathname,
         )
       ) {

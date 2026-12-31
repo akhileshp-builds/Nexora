@@ -22,6 +22,7 @@ const grant = new Schema(
     userId: Schema.Types.ObjectId,
     generation: Number,
     conversationId: Schema.Types.ObjectId,
+    presenceId: Schema.Types.ObjectId,
     active: Boolean,
   },
   { timestamps: true },

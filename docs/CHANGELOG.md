@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 10 • Contacts and personal chat
+
+- Added exact-email contact requests, explicit acceptance, revocation and isolated direct conversations.
+- Added cursor history, optimistic sends, replies, reactions, author controls and recipient acknowledgments.
+- Added availability, typing, search, pinning, muting, unread counts and an inbox preview. See [personal chat](PERSONAL_CHAT.md).
+
 ## Phase 09 • Real-time infrastructure
 
 - Added server-issued Ably credentials, scoped channels, subscription hooks and MongoDB snapshot recovery.

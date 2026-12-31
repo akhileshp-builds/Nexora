@@ -2,9 +2,13 @@
 
 MongoDB owns all business data. Ably carries invalidations. There is no application WebSocket server. The browser connects to Ably and server functions use the REST SDK.
 
+## Phase 10 changes
+
+[Personal chat](PERSONAL_CHAT.md) activates direct conversation grants, contact and message events. Dedicated per-acceptance presence channels require presence and subscribe permissions. Business channels remain subscribe-only. contact.updated on user channels triggers grant renewal. message.updated on conversation channels invalidates history and delivery watermarks.
+
 ## Setup
 
-Use separate Ably apps for development, preview and production. Set ABLY_API_KEY only on the server, with publish and subscribe capability restricted to the app's nexora:v1 namespace. Set CRON_SECRET to an independent high-entropy secret in the same deployment. Restart after changing secrets. Never prefix either with NEXT_PUBLIC_. No Ably key disables the browser connection and post-response drain. Transactions still queue events. Monitor backlog during disabled periods.
+Use separate Ably apps for development, preview and production. Set ABLY_API_KEY only on the server, with publish, subscribe and presence capability restricted to the app's nexora:v1 namespace. Set CRON_SECRET to an independent high-entropy secret in the same deployment. Restart after changing secrets. Never prefix either with NEXT_PUBLIC_. No Ably key disables the browser connection and post-response drain. Transactions still queue events. Monitor backlog during disabled periods.
 
 The checked-in Vercel schedule invokes GET /api/internal/outbox every minute. Use a deployment plan supporting this cadence or replace the schedule with an equivalent external scheduler. It must send Authorization with Bearer followed by CRON_SECRET over HTTPS. Missing or incorrect credentials are denied. Without a scheduler, idle retries and crash recovery are delayed until another drain. Deployment also requires a MongoDB replica set and permission to initialize indexes.
 
@@ -21,7 +25,7 @@ Channel names are nexora:v1:{workspaceId}:{kind}:{id} with lowercase MongoDB Obj
 |user|The authenticated user's own ID within the workspace|
 |conversation|Conversation ID from an explicit active ConversationGrant matching workspace, user and membership generation|
 
-Conversation grants default to none. The future conversation service must maintain these grants transactionally on join and removal and scope each conversation to its workspace. No client-facing grant mutation exists. A removed member can retain an existing capability until token expiry. Current database guards still apply on every read. Invalidation traffic during that window may reveal event timing and type. Size-test the exact channel list before onboarding users with large project or conversation counts.
+Conversation grants default to none. The conversation service must maintain these grants transactionally on join and removal and scope each conversation to its workspace. No client-facing grant mutation exists. A removed member can retain an existing capability until token expiry. Current database guards still apply on every read. Invalidation traffic during that window may reveal event timing and type. Size-test the exact channel list before onboarding users with large project or conversation counts.
 
 ## Event contract
 
@@ -41,7 +45,7 @@ Conversation grants default to none. The future conversation service must mainta
 |notification.created|user|Personal inbox|
 |announcement.published|workspace|Workspace announcements|
 
-The final five events are contracts for future modules. Producers call enqueue inside the same Mongoose transaction that mutates business state. For narrower audiences use an authorized private channel and extend the schema explicitly.
+Notification and announcement events are contracts for future modules. Producers call enqueue inside the same Mongoose transaction that mutates business state. For narrower audiences use an authorized private channel and extend the schema explicitly.
 
 ## Reliability and recovery
 

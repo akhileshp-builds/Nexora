@@ -1,5 +1,9 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 10
+
+[Personal chat](PERSONAL_CHAT.md) supersedes the planned direct messaging and contact routes below. Group messaging remains planned.
+
 ## Implemented in Phase 09
 
 See [real-time contracts](REALTIME.md) for the authenticated token endpoint, internal worker, event envelopes, audience rules and reconnect behavior.

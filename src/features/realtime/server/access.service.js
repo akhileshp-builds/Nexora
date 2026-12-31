@@ -7,7 +7,7 @@ export async function tokenParams(workspaceId, userId) {
   await prepare();
   const actor = await membership(workspaceId, userId);
   const projects = await visibleProjects(workspaceId, actor);
-  const conversations = await ConversationGrant.distinct("conversationId", {
+  const conversations = await ConversationGrant.find({
     workspaceId,
     userId,
     generation: actor.generation,
@@ -20,6 +20,13 @@ export async function tokenParams(workspaceId, userId) {
   allow("workspace", workspaceId);
   allow("user", userId);
   for (const p of projects) allow("project", p._id);
-  for (const id of conversations) allow("conversation", id);
+  for (const grant of conversations) {
+    allow("conversation", grant.conversationId);
+    if (grant.presenceId)
+      capability["nexora:v1:" + workspaceId + ":presence:" + grant.presenceId] = [
+        "presence",
+        "subscribe",
+      ];
+  }
   return { clientId: userId, ttl: 120000, capability };
 }

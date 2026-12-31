@@ -1,3 +1,5 @@
+import { ChatProvider } from "@/features/chat/components/ChatProvider";
+import Messages from "@/features/chat/components/Messages";
 import RealtimeProvider from "@/features/realtime/client/RealtimeProvider";
 import TimeTracking from "@/features/time/components/TimeTracking";
 import { taskList } from "@/features/tasks/server/task.repository";
@@ -31,7 +33,8 @@ export default async function WorkspacePage({ params, searchParams }) {
   if (!views.includes(view)) notFound();
   const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
   let content;
-  if (view === "time")
+  if (view === "messages") content = <Messages initial={typeof q === "string" ? q : ""} key={q} />;
+  else if (view === "time")
     content = (
       <TimeTracking
         key={workspaceId}
@@ -107,18 +110,20 @@ export default async function WorkspacePage({ params, searchParams }) {
       workspaceId={workspaceId}
       enabled={Boolean(process.env.ABLY_API_KEY)}
     >
-      <Shell
-        key={workspaceId + user.id}
-        name={user.name}
-        actor={data.actor}
-        space={data.space}
-        views={views}
-        view={view}
-        people={people}
-        projects={data.projects.filter((p) => !p.archivedAt)}
-      >
-        {content}
-      </Shell>
+      <ChatProvider workspaceId={workspaceId} userId={user.id}>
+        <Shell
+          key={workspaceId + user.id}
+          name={user.name}
+          actor={data.actor}
+          space={data.space}
+          views={views}
+          view={view}
+          people={people}
+          projects={data.projects.filter((p) => !p.archivedAt)}
+        >
+          {content}
+        </Shell>
+      </ChatProvider>
     </RealtimeProvider>
   );
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
+  MessageCircle,
   LayoutDashboard,
   ListChecks,
   Folder,
@@ -30,6 +31,7 @@ import { Dropdown, DropdownTrigger, DropdownContent, DropdownItem } from "@/comp
 import { Input } from "@/components/ui/Input";
 import ThemeSelector from "@/components/layout/ThemeSelector";
 import Brand from "@/components/layout/Brand";
+import { Unread } from "@/features/chat/components/ChatProvider";
 import Inbox from "./Inbox";
 import { cn } from "@/lib/utils";
 import { sections } from "../navigation";
@@ -40,6 +42,7 @@ const icons = {
   projects: Folder,
   tasks: SquareCheck,
   time: Clock,
+  messages: MessageCircle,
   team: Users,
   resources: Layers,
   reports: ChartColumn,
@@ -161,6 +164,7 @@ export default function Shell({ name, actor, space, view, views, people, project
             >
               <Icon size={18} />
               {!small && sections[item]}
+              {item === "messages" && !small && <Unread />}
             </Link>
           );
         })}
@@ -176,7 +180,9 @@ export default function Shell({ name, actor, space, view, views, people, project
       </nav>
     );
   }
-  const inbox = <Inbox tab={tab === "Messages" ? tab : "Notifications"} select={setTab} />;
+  const inbox = (
+    <Inbox close={close} tab={tab === "Messages" ? tab : "Notifications"} select={setTab} />
+  );
   const drawer = modal === "navigation" || modal === "inbox";
   return (
     <div className="flex min-h-dvh">

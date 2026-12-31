@@ -74,6 +74,7 @@ import {
   ChannelSequence,
   ConversationGrant,
 } from "../../../realtime/server/outbox.model.js";
+import { Direct, Message, Pulse } from "../../../chat/server/chat.model.js";
 let setup;
 async function initialize() {
   await prepareProjectIndexes();
@@ -90,6 +91,9 @@ async function initialize() {
       TaskComment,
       WorkSession,
       WorkEvent,
+      Direct,
+      Message,
+      Pulse,
       Outbox,
       ChannelSequence,
       ConversationGrant,

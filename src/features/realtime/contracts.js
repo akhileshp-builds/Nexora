@@ -9,6 +9,8 @@ export const eventScopes = {
   "message.created": ["conversation"],
   "message.read": ["conversation"],
   "contact.requested": ["user"],
+  "contact.updated": ["user"],
+  "message.updated": ["conversation"],
   "notification.created": ["user"],
   "announcement.published": ["workspace"],
   "work-session.updated": ["user"],

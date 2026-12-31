@@ -192,6 +192,51 @@ try {
   assert.equal(await page.locator("summary").filter({ hasText: "Completed" }).count(), 2);
   await page.getByLabel("Timesheet period").selectOption("Weekly");
   await page.getByLabel("Timesheet period").selectOption("Monthly");
+  const recipient = await browser.newContext();
+  const second = await recipient.newPage();
+  const peerEmail = "peer@example.test";
+  const ownerFixture = await mongoose.connection.collection("users").findOne({ emailKey: email });
+  await mongoose.connection.collection("users").insertOne({
+    emailKey: peerEmail,
+    role: "member",
+    workspaceId: ownerFixture.workspaceId,
+    status: "active",
+    verifiedAt: new Date(),
+    displayName: "Chat Peer",
+    passwordHash: await argon2.hash(password),
+    sessions: [],
+  });
+  await second.goto(origin + "/login");
+  await second.getByLabel("Email", { exact: true }).fill(peerEmail);
+  await second.getByLabel("Password", { exact: true }).fill(password);
+  await second.getByRole("button", { name: "Log in" }).click();
+  await second.getByRole("link", { name: /My workspace/ }).click();
+  for (const tab of [page, second]) {
+    await tab.getByRole("link", { name: "Messages", exact: true }).click();
+    await tab.getByRole("button", { name: /^Contacts/ }).click();
+  }
+  await page.getByLabel("Contact email").fill(peerEmail);
+  await button("Send request").click();
+  await second.getByRole("button", { name: "accept", exact: false }).click({ timeout: 15000 });
+  await second.getByLabel("Message", { exact: true }).waitFor({ timeout: 10000 });
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: /Chat Peer/ })
+    .first()
+    .click({ timeout: 15000 });
+  await recipient.setOffline(true);
+  await page.getByLabel("Message", { exact: true }).fill("Offline recovery test");
+  await button("Send message").click();
+  await page.getByText("Sent", { exact: true }).waitFor({ timeout: 10000 });
+  await recipient.setOffline(false);
+  await second.bringToFront();
+  await second.getByRole("log").getByText("Offline recovery test").waitFor({ timeout: 15000 });
+  await page.getByText("Read", { exact: true }).waitFor({ timeout: 15000 });
+  await second.getByLabel("Message", { exact: true }).fill("Received from peer");
+  await second.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("log").getByText("Received from peer").waitFor({ timeout: 15000 });
+  await recipient.close();
+  await page.bringToFront();
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Team directory" }).waitFor();
   await page.getByRole("button", { name: "Invite member" }).click();

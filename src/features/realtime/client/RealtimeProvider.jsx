@@ -18,6 +18,9 @@ export function useSubscription(type, listener, channel) {
     return () => bus.removeEventListener(type, handler);
   }, [bus, type, listener, channel]);
 }
+export function usePresenceBus() {
+  return useContext(Live)?.bus;
+}
 export function useRecovery(listener) {
   useSubscription("recover", listener);
 }
@@ -60,13 +63,14 @@ export default function RealtimeProvider({ workspaceId, enabled, children }) {
       stop = openStream({
         create: (options) => new Realtime(options),
         token,
+        bus,
         status,
         recover,
         emit(event) {
           bus.dispatchEvent(
             new CustomEvent(event.type, { detail: { event, channel: channelName(event.scope) } }),
           );
-          recover();
+          if (!/^(message|contact)\./.test(event.type)) recover();
         },
       });
     }

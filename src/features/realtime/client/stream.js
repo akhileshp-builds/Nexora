@@ -24,13 +24,26 @@ export function receiver(emit, recover) {
 
 // Ably owns transport retries. MongoDB snapshots repair gaps, including the
 // interval between the initial server render and channel attachment.
-export function openStream({ create, token, emit, recover, status }) {
+export function openStream({ create, token, emit, recover, status, bus }) {
   let closed = false,
     channels = [],
     retry,
     renew,
     client;
   const subscriptions = new Map();
+  let local;
+  function announce({ detail }) {
+    const previous = local;
+    local = detail;
+    for (const [name, sub] of subscriptions) {
+      if (
+        sub.update &&
+        (previous?.status !== detail.status || previous?.typing === name || detail.typing === name)
+      )
+        sub.update(detail);
+    }
+  }
+  bus?.addEventListener("announce", announce);
   function repair() {
     if (closed) return;
     recover();
@@ -50,7 +63,10 @@ export function openStream({ create, token, emit, recover, status }) {
   }
   function received(event) {
     emit(event);
-    if (event.type === "project.updated" && event.scope.kind !== "project") {
+    if (
+      event.type === "contact.updated" ||
+      (event.type === "project.updated" && event.scope.kind !== "project")
+    ) {
       clearTimeout(renew);
       renew = setTimeout(() => client.auth.authorize().catch(repair), 500);
     }
@@ -67,6 +83,40 @@ export function openStream({ create, token, emit, recover, status }) {
     for (const name of channels) {
       if (subscriptions.has(name)) continue;
       const channel = client.channels.get(name);
+      if (name.includes(":presence:")) {
+        const listener = (member) => {
+          if (!closed && channels.includes(name))
+            bus?.dispatchEvent(
+              new CustomEvent("peer", {
+                detail: {
+                  channel: name,
+                  event: {
+                    clientId: member.clientId,
+                    connection: member.connectionId,
+                    channel: name,
+                    action: member.action,
+                    data: member.data,
+                  },
+                },
+              }),
+            );
+        };
+        channel.presence.subscribe(listener).catch(repair);
+        const update = (detail) => {
+          const { typing, status } = detail;
+          channel.presence.update({ status, typing: typing === name }).catch(repair);
+        };
+        subscriptions.set(name, {
+          channel,
+          update,
+          stop() {
+            channel.presence.unsubscribe(listener);
+            if (!closed) channel.detach().catch(() => {});
+          },
+        });
+        if (local) update(local);
+        continue;
+      }
       const listener = (message) => {
         if (!closed && channels.includes(name)) receive(name, message);
       };
@@ -128,6 +178,7 @@ export function openStream({ create, token, emit, recover, status }) {
   }
   start();
   return () => {
+    bus?.removeEventListener("announce", announce);
     closed = true;
     dispose();
   };
