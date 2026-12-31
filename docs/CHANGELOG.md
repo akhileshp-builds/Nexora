@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 04 • Authorization and admin console
+
+- Added workspace selection, creation, renaming, member directory, role editing, suspension and removal.
+- Added verified invitation acceptance, resend, cancellation and expiry with MongoDB transactions and separate security audit records.
+- Replaced the Phase 03 global member endpoints with scoped [workspace operations](WORKSPACES.md).
+
 ## Phase 03 • Authentication
 
 - Added invitation-only signup, verification, recovery, owner controls and protected workspace access.

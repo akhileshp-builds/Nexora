@@ -13,8 +13,5 @@ export const schemas = {
   reset: z.strictObject({ token, password }),
   forgot: z.strictObject({ email }),
   resend: z.strictObject({ email }),
-  invite: z.strictObject({ email }),
-  activate: z.strictObject({ email }),
-  deactivate: z.strictObject({ email }),
   "logout-all": z.strictObject({}),
 };

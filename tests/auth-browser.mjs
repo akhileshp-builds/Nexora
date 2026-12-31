@@ -1,4 +1,4 @@
-import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { chromium } from "@playwright/test";
@@ -6,7 +6,10 @@ import mongoose from "mongoose";
 import argon2 from "argon2";
 import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
-const db = await MongoMemoryServer.create({ binary: { version: "7.0.14" } });
+const db = await MongoMemoryReplSet.create({
+  replSet: { count: 1 },
+  binary: { version: "7.0.14" },
+});
 const origin = "http://127.0.0.1:3291";
 const uri = db.getUri("nexora_test");
 const app = spawn(
@@ -32,7 +35,7 @@ try {
   const email = "test@example.test";
   await mongoose.connection.collection("users").insertOne({
     emailKey: email,
-    role: "member",
+    role: "owner",
     workspaceId: new mongoose.Types.ObjectId(),
     status: "active",
     verifiedAt: new Date(),
@@ -56,6 +59,18 @@ try {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.getByText("Welcome, Test").waitFor({ timeout: 10000 });
+  await page.getByRole("link", { name: /My workspace/ }).click();
+  await page.getByRole("heading", { name: "Team directory" }).waitFor();
+  await page.getByRole("button", { name: "Invite member" }).click();
+  await page.getByLabel("Employee email").fill("invitee@example.test");
+  await page.getByRole("combobox").selectOption("manager");
+  await page.getByLabel("Manage invitations").uncheck();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Workspace name").fill("Example team");
+  await page.getByRole("button", { name: "Save name" }).click();
+  await page.getByRole("heading", { name: "Example team" }).waitFor({ timeout: 10000 });
+  await page.getByRole("link", { name: "Workspaces" }).click();
   const cookies = await page.context().cookies();
   assert.ok(cookies.some((c) => c.name.endsWith("session-token") && c.httpOnly));
   await page.getByText("Sign out from all devices").click();

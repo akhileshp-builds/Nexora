@@ -1,6 +1,10 @@
 import "server-only";
 import { Resend } from "resend";
 const messages = {
+  workspace: [
+    "Join a Nexora workspace. Sign up here or log in and accept under Workspaces.",
+    "signup",
+  ],
   invite: ["Join Nexora", "signup"],
   verify: ["Verify your email", "verify"],
   reset: ["Reset your password", "reset-password"],

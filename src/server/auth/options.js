@@ -43,15 +43,13 @@ export const options = {
       return {
         sub: account.id,
         sid: token.sid,
-        role: account.role,
         name: account.displayName,
-        workspaceId: String(account.workspaceId),
       };
     },
     session({ session, token }) {
       return {
         expires: session.expires,
-        user: { id: token.sub, name: token.name, role: token.role, workspaceId: token.workspaceId },
+        user: { id: token.sub, name: token.name },
       };
     },
   },

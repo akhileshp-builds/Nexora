@@ -1,5 +1,7 @@
 # Phase 03 authentication
 
+**Phase 04 update.** Use [workspace memberships](WORKSPACES.md) for authorization. The single-workspace notes and owner-only member actions below describe the earlier implementation. Login, recovery and first-owner bootstrap remain available.
+
 The Phase 03 brief supersedes the open registration proposal in D1 and the earlier phase numbering. This implementation assigns one initial workspace ID per account and one bootstrap owner per deployment. It embeds scoped membership and up to 20 session records in each user document. Future multi-workspace membership requires migration before granting additional access.
 
 ## Setup

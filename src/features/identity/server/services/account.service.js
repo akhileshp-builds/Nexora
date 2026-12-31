@@ -3,6 +3,7 @@ import { randomBytes, createHash } from "node:crypto";
 import mongoose from "mongoose";
 import argon2 from "argon2";
 import { User, Limit, ensureIndexes } from "../models/user.model.js";
+import { Invitation } from "../../../workspaces/server/models/workspace.model.js";
 import { email } from "../../schemas/auth.schema.js";
 import { sendLink } from "../../../../server/integrations/mail.js";
 const minute = 60000;
@@ -59,7 +60,30 @@ export async function signup({ email, displayName, password, token }) {
     digest: hash(token),
     expiresAt: { $gt: new Date() },
   };
-  if (!(await User.exists(query))) return false;
+  if (!(await User.exists(query))) {
+    const invitation = await Invitation.exists({
+      emailKey: email,
+      status: "pending",
+      digest: hash(token),
+      expiresAt: { $gt: new Date() },
+    });
+    if (!invitation) return false;
+    const verification = issue("verify");
+    try {
+      await User.create({
+        emailKey: email,
+        displayName,
+        passwordHash: await protect(password),
+        status: "pending",
+        ...verification.fields,
+      });
+    } catch (error) {
+      if (error.code === 11000) return false;
+      throw error;
+    }
+    await sendLink(email, "verify", verification.token);
+    return true;
+  }
   const passwordHash = await protect(password);
   const verification = issue("verify");
   const user = await User.findOneAndUpdate(

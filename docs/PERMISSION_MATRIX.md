@@ -1,5 +1,7 @@
 # Authorization • proposed D1–D9
 
+The [Phase 04 workspace policy](WORKSPACES.md) supersedes the proposed workspace role columns. Project roles below remain planning guidance.
+
 Deny by default. A verified session plus active workspace membership is the baseline. Project rights are additive only inside that project. A dash denies that role in isolation. Public visitors may use only public entry and identity flows. Verified nonmembers may manage their account, list their own memberships and redeem a matching invitation.
 
 |Operation|Member|Workspace admin|Viewer|Contributor|Lead|

@@ -9,8 +9,6 @@ import {
   signup,
   redeem,
   requestLink,
-  invite,
-  changeStatus,
   limit,
   current,
   revoke,
@@ -52,15 +50,7 @@ export const POST = withApi(async (request, context) => {
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   const actor = await current(token);
   if (!actor) throw new ApiError("UNAUTHENTICATED");
-  if (action === "logout-all") {
-    await revoke(token, true);
-    return accepted;
-  }
-  if (actor.role !== "owner") throw new ApiError("FORBIDDEN");
-  if (action === "invite") {
-    if (!(await limit("invite" + actor.id, 20, 60))) throw new ApiError("RATE_LIMITED");
-    await invite(input.email, actor);
-  } else if (!(await changeStatus(actor, input.email, action === "activate")))
-    throw new ApiError("INVALID_REQUEST");
+  if (action !== "logout-all") throw new ApiError("FORBIDDEN");
+  await revoke(token, true);
   return accepted;
 });

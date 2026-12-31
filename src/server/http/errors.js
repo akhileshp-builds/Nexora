@@ -1,5 +1,8 @@
 import "server-only";
 const errors = {
+  CONFLICT: [409, "Already exists or changed. Refresh and try again."],
+  NOT_FOUND: [404, "Workspace unavailable."],
+  DELIVERY_FAILED: [503, "Invitation saved. Delivery failed. Use Resend to try again."],
   INVALID_LINK: [400, "Invalid or expired link."],
   FORBIDDEN: [403, "Access denied."],
   UNAUTHENTICATED: [401, "Sign in required."],

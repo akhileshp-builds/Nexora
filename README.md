@@ -1,5 +1,7 @@
 # Nexora
 
+Phase 04 adds the [workspace and admin console](docs/WORKSPACES.md). Use a transaction-capable MongoDB replica set and sign in at /workspace to select a workspace or accept an invitation.
+
 Phase 03 adds invitation-only authentication. See [authentication setup](docs/AUTHENTICATION.md) for environment variables, owner bootstrap and tests. With the application running, use `npm run test:browser` to check responsive public pages via Microsoft Edge (or set BROWSER_CHANNEL to chrome). PORT selects the local server port.
 
 Phase 01 provides the Next.js foundation, a status page and a process health check. Business features are planned in [the roadmap](docs/DEVELOPMENT_ROADMAP.md).
