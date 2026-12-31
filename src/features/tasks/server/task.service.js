@@ -1,4 +1,5 @@
 import "server-only";
+import { enqueue } from "../../realtime/server/outbox.service.js";
 import mongoose from "mongoose";
 import { Workspace, prepare } from "../../workspaces/server/models/workspace.model.js";
 import { User } from "../../identity/server/models/user.model.js";
@@ -172,6 +173,9 @@ export async function executeTask(workspaceId, userId, c) {
         "CONFLICT",
       );
     await record(project, actor, key + " · " + event, session);
+    await enqueue(session, t ? "task.updated" : "task.created", workspaceId, "project", projectId);
+    if (f?.assignee && f.assignee !== t?.assignee)
+      await enqueue(session, "task.assigned", workspaceId, "project", projectId);
     return { key };
   });
 }

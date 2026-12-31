@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 09 • Real-time infrastructure
+
+- Added server-issued Ably credentials, scoped channels, subscription hooks and MongoDB snapshot recovery.
+- Added transactional invalidations for projects, tasks, workspace joins and work sessions.
+- Added leased outbox delivery, scheduled retries, authorization and connection recovery tests. See [real-time operations](REALTIME.md).
+
 ## Phase 08 • Time tracking and timesheets
 
 - Added project and optional task sessions, pause and resume, mandatory checkout summaries and live Hours Today.

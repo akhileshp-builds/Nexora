@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useRecovery } from "@/features/realtime/client/RealtimeProvider";
 import { bounds, localDate } from "../duration";
 export function useTimesheet(workspaceId, day = "", mode = "Daily", employee = "") {
   const url = "/api/v1/workspaces/" + workspaceId + "/time";
@@ -33,6 +34,8 @@ export function useTimesheet(workspaceId, day = "", mode = "Daily", employee = "
       if (n === seq.current) report("Connection interrupted. Reconnecting…");
     }
   }, [day, mode, employee, url]);
+  useRecovery(load);
+
   useEffect(() => {
     const refresh = () => {
       report("");

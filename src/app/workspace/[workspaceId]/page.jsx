@@ -1,3 +1,4 @@
+import RealtimeProvider from "@/features/realtime/client/RealtimeProvider";
 import TimeTracking from "@/features/time/components/TimeTracking";
 import { taskList } from "@/features/tasks/server/task.repository";
 import { TaskList } from "@/features/tasks/components/TaskList";
@@ -101,17 +102,23 @@ export default async function WorkspacePage({ params, searchParams }) {
     );
   else content = <EmptyState title={sections[view]} description="This feature is coming soon." />;
   return (
-    <Shell
+    <RealtimeProvider
       key={workspaceId + user.id}
-      name={user.name}
-      actor={data.actor}
-      space={data.space}
-      views={views}
-      view={view}
-      people={people}
-      projects={data.projects.filter((p) => !p.archivedAt)}
+      workspaceId={workspaceId}
+      enabled={Boolean(process.env.ABLY_API_KEY)}
     >
-      {content}
-    </Shell>
+      <Shell
+        key={workspaceId + user.id}
+        name={user.name}
+        actor={data.actor}
+        space={data.space}
+        views={views}
+        view={view}
+        people={people}
+        projects={data.projects.filter((p) => !p.archivedAt)}
+      >
+        {content}
+      </Shell>
+    </RealtimeProvider>
   );
 }

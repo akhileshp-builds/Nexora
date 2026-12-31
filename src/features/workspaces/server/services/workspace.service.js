@@ -1,4 +1,5 @@
 import "server-only";
+import { enqueue } from "../../../realtime/server/outbox.service.js";
 import mongoose from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
 import { Workspace, Membership, Invitation, AuditLog, prepare } from "../models/workspace.model.js";
@@ -72,6 +73,8 @@ export async function listSpaces(userId) {
         { upsert: true, session },
       );
       if (result.upsertedCount)
+        await enqueue(session, "member.joined", user.workspaceId, "workspace");
+      if (result.upsertedCount)
         await audit(
           user.workspaceId,
           userId,
@@ -115,6 +118,7 @@ export async function createSpace(userId, name) {
       [{ workspaceId: space._id, userId, role: "owner", permissions: roles.owner }],
       { session },
     );
+    await enqueue(session, "member.joined", space._id, "workspace");
     await audit(space._id, userId, "create", space, session);
     return space.id;
   });
@@ -176,6 +180,7 @@ async function grant(workspaceId, user, command, session) {
     },
     { session, upsert: true, returnDocument: "after" },
   );
+  await enqueue(session, "member.joined", workspaceId, "workspace");
   invitation.status = "accepted";
   await invitation.save({ session });
   return member;

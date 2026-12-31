@@ -1,4 +1,5 @@
 import "server-only";
+import { enqueue } from "../../realtime/server/outbox.service.js";
 import mongoose from "mongoose";
 import { createHash } from "node:crypto";
 import { Workspace, prepare, AuditLog } from "../../workspaces/server/models/workspace.model.js";
@@ -172,6 +173,7 @@ export async function changeTime(workspaceId, userId, c) {
     await row.save({ session });
     const result = { sessionId: row._id, state: row.state, version: row.version };
     await WorkEvent.create([{ ...key, ...result, digest, at: now, action: c.action }], { session });
+    await enqueue(session, "work-session.updated", workspaceId, "user", row.userId);
     return result;
   });
 }

@@ -1,3 +1,7 @@
+import { tokenParams } from "@/features/realtime/server/access.service";
+import { channelName } from "@/features/realtime/contracts";
+import { Outbox, ConversationGrant } from "@/features/realtime/server/outbox.model";
+import { enqueue, drain } from "@/features/realtime/server/outbox.service";
 import { changeTime, timesheet } from "@/features/time/server/time.service";
 import { timeCommand } from "@/features/time/schemas/time.schema";
 import { WorkSession, WorkEvent } from "@/features/time/server/work-session.model";
@@ -79,6 +83,36 @@ it("creates scoped projects and rejects duplicate keys and unauthorized creation
   await expect(projectDetail(b, owner, project)).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect((await dashboard(w, member)).projects).toHaveLength(0);
   expect((await projectDetail(w, owner, project)).project.createdBy).toBe(owner);
+});
+it("scopes subscriptions to active grants and denies cross-workspace channels", async () => {
+  const channel = (kind, id) => channelName({ workspaceId: w, kind, id });
+  const access = async () => (await tokenParams(w, member)).capability;
+  const params = await tokenParams(w, member);
+  expect(params).toMatchObject({ clientId: member, ttl: 120000 });
+  expect(params.capability).toEqual({
+    [channel("workspace", w)]: ["subscribe"],
+    [channel("user", member)]: ["subscribe"],
+  });
+  await expect(tokenParams(b, member)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect((await tokenParams(w, owner)).capability[channel("project", project)]).toEqual([
+    "subscribe",
+  ]);
+  const grant = await ConversationGrant.create({
+    workspaceId: w,
+    userId: member,
+    generation: 1,
+    active: true,
+    conversationId: new mongoose.Types.ObjectId(),
+  });
+  const conversation = channel("conversation", String(grant.conversationId));
+  expect((await access())[conversation]).toEqual(["subscribe"]);
+  expect((await tokenParams(w, owner)).capability[conversation]).toBeUndefined();
+  grant.active = false;
+  await grant.save();
+  expect((await access())[conversation]).toBeUndefined();
+  await Membership.updateOne({ workspaceId: w, userId: member }, { $set: { status: "suspended" } });
+  await expect(access()).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await Membership.updateOne({ workspaceId: w, userId: member }, { $set: { status: "active" } });
 });
 it("serializes task writes and enforces independent approval without partial writes", async () => {
   const projectId = (
@@ -286,6 +320,8 @@ it("assigns members, permits read and rejects edits, updates and archives", asyn
   });
   const detail = await projectDetail(w, member, project);
   expect(detail.role).toBe("viewer");
+  const channel = channelName({ workspaceId: w, kind: "project", id: project });
+  expect((await tokenParams(w, member)).capability[channel]).toEqual(["subscribe"]);
   expect(detail.members.find((m) => m.userId === member).joinedAt).toBeTruthy();
   const edit = {
     action: "edit",
@@ -310,8 +346,40 @@ it("assigns members, permits read and rejects edits, updates and archives", asyn
     userId: member,
     role: "remove",
   });
+  expect((await tokenParams(w, member)).capability[channel]).toBeUndefined();
   await expect(projectDetail(w, member, project)).rejects.toMatchObject({ code: "NOT_FOUND" });
 });
+it("rolls back outbox writes and retries delivery with stable IDs and exclusive leases", async () => {
+  const events = await Outbox.find().lean();
+  expect(events.map((r) => r.event.type)).toEqual(
+    expect.arrayContaining([
+      "task.created",
+      "task.assigned",
+      "task.updated",
+      "work-session.updated",
+      "project.updated",
+    ]),
+  );
+  await expect(
+    mongoose.connection.transaction(async (session) => {
+      await enqueue(session, "member.joined", w, "workspace");
+      throw new Error("abort");
+    }),
+  ).rejects.toThrow("abort");
+  expect(await Outbox.countDocuments()).toBe(events.length);
+  const fail = vi.fn().mockRejectedValue(new Error("offline"));
+  expect(await drain(fail, { limit: 1 })).toEqual({ delivered: 0, failed: 1 });
+  expect(fail).toHaveBeenCalledOnce();
+  const [channel, event] = fail.mock.calls[0];
+  expect(event.payload).toEqual({});
+  await Outbox.updateOne({ _id: event.eventId }, { $set: { availableAt: new Date(0) } });
+  const send = vi.fn().mockResolvedValue(undefined);
+  await Promise.all([drain(send, { limit: 100 }), drain(send, { limit: 100 })]);
+  expect(send).toHaveBeenCalledWith(channel, event);
+  expect(send.mock.calls).toHaveLength(events.length);
+  expect(new Set(send.mock.calls.map(([, e]) => e.eventId)).size).toBe(events.length);
+  expect(await Outbox.countDocuments({ deliveredAt: null })).toBe(0);
+}, 15000);
 it("nests folders and rejects cycles, foreign parents and unauthorized moves", async () => {
   const input = { action: "folder", projectId: null, folderId: null, parentId: null, name: "Root" };
   await executeProject(w, owner, input);

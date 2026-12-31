@@ -69,6 +69,11 @@ export const AuditLog = model(
 );
 import { Task, TaskComment } from "../../../tasks/server/task.model.js";
 import { WorkSession, WorkEvent } from "../../../time/server/work-session.model.js";
+import {
+  Outbox,
+  ChannelSequence,
+  ConversationGrant,
+} from "../../../realtime/server/outbox.model.js";
 let setup;
 async function initialize() {
   await prepareProjectIndexes();
@@ -85,6 +90,9 @@ async function initialize() {
       TaskComment,
       WorkSession,
       WorkEvent,
+      Outbox,
+      ChannelSequence,
+      ConversationGrant,
     ].map((type) => type.createIndexes()),
   );
   for (const [key, label] of Object.entries(permissions))

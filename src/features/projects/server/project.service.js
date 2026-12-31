@@ -1,5 +1,6 @@
 import "server-only";
 import { projectTasks } from "../../tasks/server/task.repository.js";
+import { enqueue } from "../../realtime/server/outbox.service.js";
 import mongoose from "mongoose";
 import { Project } from "./project.model.js";
 import { ProjectMembership, Folder, Milestone, ProjectActivity } from "./project-access.model.js";
@@ -117,6 +118,9 @@ export async function createProject(workspaceId, actor, fields, session) {
     { session },
   );
   await record(project, actor, "created", session);
+  if (project.visibility === "workspace")
+    await enqueue(session, "project.updated", workspaceId, "workspace");
+  else await enqueue(session, "project.updated", workspaceId, "user", actor.userId);
   return project;
 }
 export function progress(completed, total) {
@@ -216,7 +220,10 @@ async function saveFolder(workspaceId, actor, command, session) {
       "NOT_FOUND",
     );
   else await Folder.create([{ ...scope, parentId, name, nameKey }], { session });
-  if (projectId) await record({ _id: projectId, workspaceId }, actor, "folder updated", session);
+  if (projectId) {
+    await record({ _id: projectId, workspaceId }, actor, "folder updated", session);
+    await enqueue(session, "project.updated", workspaceId, "project", projectId);
+  }
 }
 export async function executeProject(workspaceId, userId, command) {
   await prepare();
@@ -334,6 +341,16 @@ export async function executeProject(workspaceId, userId, command) {
         else await Milestone.create([{ ...scope, ...fields }], { session });
       }
     }
+    await enqueue(session, "project.updated", workspaceId, "project", project._id);
+    if (command.action === "member")
+      await enqueue(session, "project.updated", workspaceId, "user", command.userId);
+    if (command.action === "edit" && project.isModified("leadId"))
+      await enqueue(session, "project.updated", workspaceId, "user", project.leadId);
+    if (
+      project.visibility === "workspace" &&
+      (project.isModified("visibility") || command.action === "restore")
+    )
+      await enqueue(session, "project.updated", workspaceId, "workspace");
     project.version++;
     await project.save({ session });
     await record(project, actor, command.action, session);

@@ -1,5 +1,9 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 09
+
+See [real-time contracts](REALTIME.md) for the authenticated token endpoint, internal worker, event envelopes, audience rules and reconnect behavior.
+
 ## Implemented in Phase 08
 
 The [time endpoint and transition rules](TIME_TRACKING.md) supersede the proposed time and attendance endpoints below. This feature measures project work independently of office attendance.

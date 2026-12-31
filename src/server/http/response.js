@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { ApiError } from "./errors";
 import { logRequest } from "@/server/logging/logger";
 
@@ -11,6 +12,23 @@ export function withApi(handler, { status = 200 } = {}) {
     let response;
     try {
       const data = await handler(request, context);
+      if (
+        process.env.ABLY_API_KEY &&
+        request?.url &&
+        request.method === "POST" &&
+        /^\/api\/v1\/workspaces\/[^/]+(?:\/(?:tasks|projects|time))?$/.test(
+          new URL(request.url).pathname,
+        )
+      ) {
+        after(async () => {
+          try {
+            const { flush } = await import("@/features/realtime/server/worker");
+            await flush({ limit: 10, budget: 4000 });
+          } catch {
+            console.warn(JSON.stringify({ event: "realtime.drainDeferred" }));
+          }
+        });
+      }
       response =
         status === 204
           ? new Response(null, { status, headers })
