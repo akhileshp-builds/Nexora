@@ -154,7 +154,7 @@ For every phase:
 
 Do not fabricate test results. Do not claim a feature works unless it has been verified.
 
-11. After verification, suggest a Conventional Commits title and short bullet body. Never run git commit or git push without explicit instruction.
+11. After completing every prompt or phase, inspect the git diff and staged/unstaged changes (without running `git commit` or `git push`), and automatically provide a detailed, Conventional Commits-style Git commit message with a clear title and concise bullet points summarizing everything implemented or modified.
 
 Do not delete existing user data, reset the database, expose secrets, deploy to production, or make destructive changes without explicit approval.
 
