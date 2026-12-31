@@ -9,6 +9,7 @@ import {
   TableHeaderCell,
   TableCell,
 } from "@/components/ui/Table";
+import { HoursToday } from "@/features/time/components/TimeTracking";
 import CreateProject from "./CreateProject";
 import { canCreateProject } from "../navigation";
 export default function Overview({ data, name, projectsOnly = false }) {
@@ -39,7 +40,7 @@ export default function Overview({ data, name, projectsOnly = false }) {
             [Folder, "Active Projects", projects.length],
             [SquareCheck, "Open Tasks", total - done],
             [Users, "Team Online"],
-            [Clock, "Hours Today"],
+            [Clock, "Hours Today", <HoursToday key="hours" workspaceId={space._id} />],
           ].map(([Icon, label, count]) => (
             <Card key={label} className="p-4">
               <Icon className="mb-4 text-primary" size={23} />

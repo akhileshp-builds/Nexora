@@ -68,13 +68,24 @@ export const AuditLog = model(
   [[{ workspaceId: 1, createdAt: -1 }]],
 );
 import { Task, TaskComment } from "../../../tasks/server/task.model.js";
+import { WorkSession, WorkEvent } from "../../../time/server/work-session.model.js";
 let setup;
 async function initialize() {
   await prepareProjectIndexes();
   await Promise.all(
-    [Workspace, Membership, Invitation, AuditLog, Role, Permission, Project, Task, TaskComment].map(
-      (type) => type.createIndexes(),
-    ),
+    [
+      Workspace,
+      Membership,
+      Invitation,
+      AuditLog,
+      Role,
+      Permission,
+      Project,
+      Task,
+      TaskComment,
+      WorkSession,
+      WorkEvent,
+    ].map((type) => type.createIndexes()),
   );
   for (const [key, label] of Object.entries(permissions))
     await Permission.updateOne({ _id: key }, { $set: { label } }, { upsert: true });

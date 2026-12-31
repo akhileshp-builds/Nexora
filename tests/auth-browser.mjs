@@ -44,7 +44,8 @@ try {
     sessions: [],
   });
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   for (let retry = 0; retry < 40; retry++) {
     if (await fetch(origin + "/api/v1/health").catch(() => null)) break;
     await wait(250);
@@ -132,6 +133,65 @@ try {
     .getByRole("region", { name: "Backlog" })
     .getByText("Persist movement")
     .waitFor({ timeout: 10000 });
+  await page.getByRole("link", { name: "Time Tracking", exact: true }).click();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const work = page.getByLabel("Work project");
+  await work.selectOption({ label: "Launch test" }, { timeout: 10000 });
+  await page.getByLabel("Work task").selectOption({ index: 1 });
+  const peer = await page.context().newPage();
+  await peer.goto(page.url());
+  await peer.getByLabel("Work project").selectOption({ label: "Launch test" });
+  await peer.getByLabel("Work task").selectOption({ index: 1 });
+  // Release both tabs' check-ins together before either tab can refresh.
+  const arrivals = [];
+  const barrier = (route) => {
+    arrivals.push(route);
+    if (arrivals.length === 2) for (const request of arrivals) void request.continue();
+  };
+  const tabs = [page, peer];
+  await Promise.all(tabs.map((tab) => tab.route("**/time", barrier, { times: 1 })));
+  const replies = tabs.map((tab) =>
+    tab.waitForResponse((r) => r.url().endsWith("/time") && r.request().method() === "POST", {
+      timeout: 10000,
+    }),
+  );
+  await Promise.all(
+    tabs.map((tab) => tab.getByRole("button", { name: "Check in", exact: true }).click()),
+  );
+  assert.deepEqual((await Promise.all(replies)).map((r) => r.status()).sort(), [200, 409]);
+  await peer.getByRole("button", { name: "Pause", exact: true }).waitFor({ timeout: 10000 });
+  await button("Pause").waitFor({ timeout: 10000 });
+  await page.reload();
+  await button("Pause").click();
+  await button("Resume").waitFor({ timeout: 10000 });
+  await peer.getByRole("button", { name: "Resume", exact: true }).waitFor({ timeout: 10000 });
+  await peer.close();
+  await page.reload();
+  await button("Resume").waitFor({ timeout: 10000 });
+  await button("Checkout").click();
+  await button("Cancel").click();
+  await button("Resume").click();
+  await button("Pause").click();
+  await button("Resume").waitFor({ timeout: 10000 });
+  await button("Checkout").click();
+  await page.getByLabel("Work summary").fill("   ");
+  await button("Submit checkout").click();
+  await page.getByText("Describe the work before checking out.").waitFor({ timeout: 5000 });
+  await page.getByLabel("Work summary").fill("Validated release workflow");
+  await button("Submit checkout").click();
+  await button("Check in").waitFor({ timeout: 10000 });
+  await page.locator("summary").filter({ hasText: "Completed" }).click();
+  await page.getByText("Validated release workflow").waitFor();
+  await work.selectOption({ label: "Launch test" });
+  await page.getByLabel("Work task").selectOption({ index: 1 });
+  await button("Check in").click();
+  await button("Checkout").click();
+  await page.getByLabel("Work summary").fill("Second pass on the same task");
+  await button("Submit checkout").click();
+  await button("Check in").waitFor({ timeout: 10000 });
+  assert.equal(await page.locator("summary").filter({ hasText: "Completed" }).count(), 2);
+  await page.getByLabel("Timesheet period").selectOption("Weekly");
+  await page.getByLabel("Timesheet period").selectOption("Monthly");
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Team directory" }).waitFor();
   await page.getByRole("button", { name: "Invite member" }).click();

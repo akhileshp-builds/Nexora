@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 08 • Time tracking and timesheets
+
+- Added project and optional task sessions, pause and resume, mandatory checkout summaries and live Hours Today.
+- Added local daily, weekly and monthly timesheets, correction requests and audited independent decisions.
+- Added concurrency, transition, calendar and browser recovery tests. See [time tracking](TIME_TRACKING.md).
+
 ## Phase 07 • Task management
 
 - Added project boards with keyboard controls, list and table views, workspace Tasks and My Work.

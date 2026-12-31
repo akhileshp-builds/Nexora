@@ -1,3 +1,7 @@
+import { changeTime, timesheet } from "@/features/time/server/time.service";
+import { timeCommand } from "@/features/time/schemas/time.schema";
+import { WorkSession, WorkEvent } from "@/features/time/server/work-session.model";
+import { duration } from "@/features/time/duration";
 import { executeTask } from "@/features/tasks/server/task.service";
 import { taskCommands } from "@/features/tasks/schemas/task.schema";
 import { it, expect, vi, beforeAll, afterAll } from "vitest";
@@ -166,6 +170,113 @@ it("serializes task writes and enforces independent approval without partial wri
   expect((await read()).comments[0].mentions).toEqual([owner]);
   expect((await dashboard(w, owner)).projects.find((p) => p._id === projectId).progress).toBe(50);
 });
+it("serializes competing timers, recovers state and audits approved interval changes", async () => {
+  const projectId = (
+    await executeProject(w, owner, { action: "create", ...fields, key: "TIM", name: "Tracked" })
+  ).id;
+  const command = (action, values = {}) => ({ action, requestId: crypto.randomUUID(), ...values });
+  const run = (c, user = member) => changeTime(w, user, timeCommand.parse(c));
+  const start = command("check-in", { projectId, taskId: null });
+  await expect(run(start)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await executeProject(w, owner, {
+    action: "member",
+    projectId,
+    userId: member,
+    role: "contributor",
+  });
+  await expect(
+    run({ ...start, taskId: new mongoose.Types.ObjectId().toString() }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const tabs = await Promise.allSettled([
+    run(start),
+    run({ ...start, requestId: crypto.randomUUID() }),
+  ]);
+  expect(tabs.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(tabs.find((r) => r.status === "rejected").reason.code).toBe("CONFLICT");
+  const { sessionId } = tabs.find((r) => r.status === "fulfilled").value;
+  const target = { sessionId: String(sessionId), version: 1 };
+  const range = {
+    start: new Date(Date.now() - 86400000).toISOString(),
+    end: new Date(Date.now() + 86400000).toISOString(),
+  };
+  const read = () => timesheet(w, member, range);
+  expect((await read()).current.state).toBe("Working");
+  await expect(run(command("resume", target))).rejects.toMatchObject({ code: "CONFLICT" });
+  await expect(run(command("pause", target), owner)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const pause = command("pause", target);
+  const double = await Promise.all([run(pause), run(pause)]);
+  expect(double[0]).toEqual(double[1]);
+  target.version++;
+  await expect(run(command("pause", target))).rejects.toMatchObject({ code: "CONFLICT" });
+  await expect(run({ ...start, requestId: crypto.randomUUID() })).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+  await run(command("resume", target));
+  target.version++;
+  await run(command("pause", target));
+  target.version++;
+  const paused = (await read()).current;
+  expect(paused.state).toBe("Paused");
+  expect(paused.intervals).toHaveLength(2);
+  for (const summary of [undefined, "   "]) {
+    const bad = command("checkout", { ...target, summary });
+    expect(timeCommand.safeParse(bad).success).toBe(false);
+    await expect(changeTime(w, member, bad)).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+  }
+  expect((await read()).current).toEqual(paused);
+  const checkout = command("checkout", {
+    ...target,
+    summary: "Reviewed launch checklist",
+    blockers: "Waiting",
+    nextSteps: "Publish",
+  });
+  const closed = await Promise.all([run(checkout), run(checkout)]);
+  expect(closed[0]).toEqual(closed[1]);
+  await expect(run({ ...checkout, requestId: crypto.randomUUID() })).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+  const sheet = await read();
+  expect(sheet.current).toBeNull();
+  expect(sheet.rows).toHaveLength(1);
+  expect(sheet.rows[0].intervals).toEqual(paused.intervals);
+  expect(duration(paused.intervals, Date.now() + 60000)).toBe(
+    duration(sheet.rows[0].intervals, Date.now()),
+  );
+  expect((await WorkEvent.find({ sessionId }).sort({ version: 1 })).map((e) => e.action)).toEqual([
+    "check-in",
+    "pause",
+    "resume",
+    "pause",
+    "checkout",
+  ]);
+  target.version++;
+  const first = paused.intervals[0];
+  const fix = command("correct", {
+    ...target,
+    index: 0,
+    start: new Date(+first.start - 60000).toISOString(),
+    end: first.end.toISOString(),
+    reason: "Preparation",
+  });
+  await run(fix);
+  expect((await read()).rows[0].intervals).toEqual(paused.intervals);
+  target.version++;
+  const approve = command("decide", { ...target, approve: true });
+  await expect(run(approve)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await run(approve, owner);
+  const corrected = await WorkSession.findById(sessionId).lean();
+  expect(corrected.corrections[0].status).toBe("Approved");
+  expect(corrected.corrections[0].before).toEqual(first);
+  expect(+corrected.intervals[0].start).toBe(+first.start - 60000);
+  const again = await run({ ...start, requestId: crypto.randomUUID() });
+  expect(String(again.sessionId)).not.toBe(target.sessionId);
+  await run(
+    command("checkout", { sessionId: String(again.sessionId), version: 1, summary: "Published" }),
+  );
+  await expect(
+    run({ ...fix, version: 7, end: new Date().toISOString(), requestId: crypto.randomUUID() }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+}, 15000);
 it("assigns members, permits read and rejects edits, updates and archives", async () => {
   await executeProject(w, owner, {
     action: "member",

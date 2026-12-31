@@ -1,5 +1,9 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 08
+
+The [time endpoint and transition rules](TIME_TRACKING.md) supersede the proposed time and attendance endpoints below. This feature measures project work independently of office attendance.
+
 ## Implemented in Phase 07
 
 This section supersedes the proposed task endpoints below. Project detail includes tasks and comments. POST /api/v1/workspaces/{workspaceId}/tasks uses the authenticated project origin and X-Nexora guard. Send projectId and action. Except on create, send taskId and the last observed positive version. Success returns data.key and meta.requestId. Refresh after writes or 409 conflicts. Forbidden operations return 403 and inaccessible scopes return 404.

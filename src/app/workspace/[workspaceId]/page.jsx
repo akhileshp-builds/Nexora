@@ -1,3 +1,4 @@
+import TimeTracking from "@/features/time/components/TimeTracking";
 import { taskList } from "@/features/tasks/server/task.repository";
 import { TaskList } from "@/features/tasks/components/TaskList";
 import { redirect, notFound } from "next/navigation";
@@ -29,7 +30,19 @@ export default async function WorkspacePage({ params, searchParams }) {
   if (!views.includes(view)) notFound();
   const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
   let content;
-  if (view === "tasks" || view === "work")
+  if (view === "time")
+    content = (
+      <TimeTracking
+        key={workspaceId}
+        workspaceId={workspaceId}
+        projects={data.projects.map(({ _id, name, archivedAt }) => ({ _id, name, archivedAt }))}
+        tasks={await taskList(workspaceId, data.projects)}
+        team={data.team.map((m) => ({ id: m.userId, name: m.name }))}
+        admin={["admin", "owner"].includes(data.actor.role)}
+        userId={user.id}
+      />
+    );
+  else if (view === "tasks" || view === "work")
     content = (
       <section className="grid gap-4">
         <h1 className="text-2xl font-semibold">{sections[view]}</h1>
