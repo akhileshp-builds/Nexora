@@ -1,5 +1,10 @@
 # Nexora changelog
 
+## Phase 03 • Authentication
+
+- Added invitation-only signup, verification, recovery, owner controls and protected workspace access.
+- Integrated Auth.js Credentials, revocable device sessions, Argon2id and Resend. See [authentication](AUTHENTICATION.md) for runtime contracts, test setup and limitations.
+
 ## 2026-12-31 • Phase 02 • Design system and public pages
 
 - Added public landing, login and signup layouts with responsive shared navigation.

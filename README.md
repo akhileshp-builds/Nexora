@@ -1,6 +1,6 @@
 # Nexora
 
-Phase 02 adds public landing, login and signup pages, theme selection and a demo placeholder. Authentication is scheduled for Phase 03. With the application running, use `npm run test:browser` to check the responsive public pages via Microsoft Edge (or set BROWSER_CHANNEL to chrome). PORT selects the local server port.
+Phase 03 adds invitation-only authentication. See [authentication setup](docs/AUTHENTICATION.md) for environment variables, owner bootstrap and tests. With the application running, use `npm run test:browser` to check responsive public pages via Microsoft Edge (or set BROWSER_CHANNEL to chrome). PORT selects the local server port.
 
 Phase 01 provides the Next.js foundation, a status page and a process health check. Business features are planned in [the roadmap](docs/DEVELOPMENT_ROADMAP.md).
 
