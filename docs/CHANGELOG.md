@@ -1,5 +1,12 @@
 # Nexora changelog
 
+## 2026-12-31 • Phase 02 • Design system and public pages
+
+- Added public landing, login and signup layouts with responsive shared navigation.
+- Added next-themes and reusable shadcn-style UI primitives backed by Radix for interactive controls.
+- Added demo dialog with native video controls when a recording is supplied, and an explicit placeholder otherwise.
+- Added browser checks for three viewport widths, theme switching and persistence, dialog dismissal and focus restoration.
+
 ## 2026-12-31 • Phase 01 • Project foundation
 
 - Initialized the JavaScript App Router, Geist, Tailwind themes, manual JSX shadcn configuration, root boundaries and status screen.

@@ -3,7 +3,7 @@ const port = Number(process.env.PORT || 3000);
 const origin = "http://127.0.0.1:" + port;
 const home = await fetch(origin);
 assert.equal(home.status, 200);
-assert.ok((await home.text()).includes("Application is running"));
+assert.ok((await home.text()).includes("Bring your team"));
 const response = await fetch(origin + "/api/v1/health");
 assert.equal(response.status, 200);
 assert.ok(response.headers.get("x-request-id"));

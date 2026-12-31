@@ -1,5 +1,11 @@
 # Nexora visual specification
 
+## Phase 02 implementation
+
+Public pages use the shared PublicShell and local next-themes preference (light, dark or system). The root data-theme attribute selects the approved tokens before hydration. Account preference synchronization belongs to authentication development. The shared UI directory contains buttons, inputs, cards, badges, dialogs, dropdowns, tables, tooltips and skeletons. Feedback components are under components/feedback. Dialog, dropdown and tooltip behavior uses Radix primitives with Tailwind styling.
+
+DemoModal accepts an approved video src and optional captions URL. Without a recording it presents an explicit placeholder. Native controls provide playback and fullscreen capability when media is supplied. Closing resets playback. Login and signup currently present disabled layout fields.
+
 The reference shows the same workspace in two themes. Preserve the information hierarchy, replace WorkSync with Nexora and use synthetic names. The external sun and moon labels explain the comparison and stay outside the product. Use one live theme at a time.
 
 ## Semantic CSS variables
