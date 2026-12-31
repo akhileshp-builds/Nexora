@@ -1,5 +1,9 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 01
+
+Public GET /api/v1/health returns HTTP 200 with `{"data":{"status":"ok"},"meta":{"requestId":"<uuid>"}}`, a matching X-Request-Id header and Cache-Control no-store. This measures process liveness only. It never returns environment, database or host details. Remaining routes below are planned.
+
 Prefix /api/v1. W = /workspaces/{workspaceId}, P = W/projects/{projectId}, C = W/conversations/{conversationId}. JSON UTF-8 over HTTPS. Cookie session and CSRF protections per [security](SECURITY.md). Apply [permissions](PERMISSION_MATRIX.md) to every operation. No state changes by GET.
 
 ## Wire grammar

@@ -81,7 +81,7 @@ Brace groups enumerate siblings. Bracketed names are dynamic routes. Expand the 
   tests/{unit,integration,contracts,e2e,accessibility,load,fixtures}/
 ```
 
-Use singular real entity names in place of entity. Configure shadcn for JSX and npm. Select compatible stable versions after checking Node engines, peers, licenses and advisories in Phase 01. No dependencies selected here.
+Use singular real entity names in place of entity. Phase 01 uses npm and manual shadcn configuration for JSX. See [setup and dependency review](../README.md). The tree above is the full target. Phase 01 adds a public api/v1/health route, src/instrumentation.js and an empty identity feature structure as the starting convention.
 
 ## Delivery and recovery
 

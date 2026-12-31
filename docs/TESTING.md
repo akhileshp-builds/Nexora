@@ -1,5 +1,7 @@
 # Verification plan
 
+Phase 01 uses Vitest in Node, strict ESLint checks, Prettier, a production build and HTTP checks against a running local Next.js process. See [test commands](../README.md). CI runs the offline suites and build. The optional transaction test requires an explicitly injected disposable database URI.
+
 Phase 00 checks documentation only. Future tests use disposable synthetic fixtures and a transaction-capable isolated replica set. Never reset an existing database. Generate unique namespaces and assert environment identity before fixture cleanup.
 
 |Coverage|Test and expected evidence|
@@ -22,4 +24,4 @@ Phase 00 checks documentation only. Future tests use disposable synthetic fixtur
 - Before UI acceptance run keyboard, screen reader, contrast and focus checks plus screenshot comparison in both themes at 320, 768, 1280 and 1536px. Exercise loading, offline, conflict and denied states. Cover Chromium, Firefox and WebKit.
 - Before release exercise [load and recovery objectives](DEPLOYMENT.md), verify dependency licenses, triage advisories and check migration rollback compatibility. Block on any isolation failure, unresolved critical issue or failed required check. Publish sanitized results with environment, revision, commands, failures and skipped checks.
 
-Choose test runners in Phase 01 after compatibility review. No application test results are implied by this plan.
+Browser automation for later user journeys remains to be chosen. No application test results are implied by this plan.

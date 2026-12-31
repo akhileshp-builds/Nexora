@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+coverage/
+.env*
+!.env.example
+*.log
+.vercel/
+*.pem
+.DS_Store
+*.tsbuildinfo
+.eslintcache
