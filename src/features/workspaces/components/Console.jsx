@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { UserPlus, Users, Mail, ShieldCheck } from "lucide-react";
 import { Dialog, DialogTitle, DialogDescription, DialogContent } from "@/components/ui/Dialog";
@@ -11,12 +10,10 @@ import { Badge } from "@/components/ui/Badge";
 import { roles, permissions, canManage } from "../permissions";
 import { useWorkspace } from "./useWorkspace";
 import AccessFields from "./AccessFields";
-import ThemeSelector from "@/components/layout/ThemeSelector";
-import Brand from "@/components/layout/Brand";
-export default function Console({ data }) {
+export default function Console({ data, initialQuery = "" }) {
   const { actor, space, team, invitations, logs } = data;
   const [panel, setPanel] = useState(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const { run, error, busy } = useWorkspace();
   const router = useRouter();
   const can = (key) => actor.permissions.includes(key);
@@ -49,14 +46,7 @@ export default function Console({ data }) {
     submit({ action, id: item._id, version: item.version });
   }
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-5 py-6">
-      <header className="flex flex-wrap items-center gap-5">
-        <Brand />
-        <Link href="/workspace" className="ml-auto text-sm underline">
-          Workspaces
-        </Link>
-        <ThemeSelector />
-      </header>
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4">
         <div className="mr-auto">
           <p className="text-sm capitalize text-primary">{actor.role} · Workspace</p>
@@ -252,6 +242,6 @@ export default function Console({ data }) {
           )}
         </DialogContent>
       </Dialog>
-    </main>
+    </div>
   );
 }

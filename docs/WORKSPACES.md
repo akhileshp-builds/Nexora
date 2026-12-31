@@ -1,5 +1,11 @@
 # Workspace access and administration
 
+## Phase 05 dashboard
+
+Open /workspace and select a workspace. Team opens the directory. Admin appears for members with invitation, edit, suspension, removal, audit or rename rights. The server checks the view and rechecks writes. Settings includes session controls. The workspace picker remains available through the sidebar or profile.
+
+Active Owners and Admins may create a project from Dashboard or Projects. POST the workspace command with action project and a trimmed name of 1–80 characters. The transaction stores a project and an audit event. A workspace-scoped normalized name key prevents duplicates. The creator is the initial lead. Active Projects and search currently include only that lead's active projects within the workspace and current membership generation. Removal increments generation so rejoining cannot restore earlier project access. Further project membership workflows remain for the projects module.
+
 Phase 04 uses a transaction-capable MongoDB deployment. The application database identity needs collection and index creation rights. Run the initial owner bootstrap described in [authentication](AUTHENTICATION.md). On the first authenticated visit to /workspace each Phase 03 account imports its legacy workspace ID and role once. Existing member rows, including suspended and removed rows, prevent re-import. Legacy users appear in the directory after that first visit. Global disabled accounts remain blocked at login.
 
 ## Policy decisions

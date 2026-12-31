@@ -47,6 +47,15 @@ afterAll(async () => {
   await mongoose.disconnect();
   await db?.stop();
 });
+it("scopes dashboard projects to active leads and limits creation", async () => {
+  const command = { action: "project", name: "Launch" };
+  await expect(execute(a, member.id, command)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await execute(a, admin.id, command);
+  await expect(execute(a, admin.id, command)).rejects.toMatchObject({ code: "CONFLICT" });
+  expect((await dashboard(a, admin.id)).projects.map((p) => p.name)).toEqual(["Launch"]);
+  expect((await dashboard(a, owner.id)).projects).toHaveLength(0);
+  expect((await dashboard(b, owner.id)).projects).toHaveLength(0);
+});
 it("denies horizontal, cross-tenant and vertical access", async () => {
   const peer = await user("peer");
   const other = await add(b, peer.id, "member");

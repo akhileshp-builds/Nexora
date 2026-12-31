@@ -60,6 +60,39 @@ try {
   await page.getByRole("button", { name: "Log in" }).click();
   await page.getByText("Welcome, Test").waitFor({ timeout: 10000 });
   await page.getByRole("link", { name: /My workspace/ }).click();
+  await page.getByText("Active Projects", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Create Project" }).click();
+  await page.getByLabel("Project name").fill("Launch test");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("cell", { name: "Launch test" }).waitFor({ timeout: 10000 });
+  for (const width of [1440, 768, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["Light", "Dark"]) {
+      await page.getByRole("button", { name: "Change theme" }).click();
+      await page.getByRole("menuitemradio", { name: theme }).click();
+      await page.locator("html[data-theme=" + theme.toLowerCase() + "]").waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    if (width < 1280)
+      await page.getByRole("button", { name: "Notifications", exact: true }).click();
+    await page.getByRole("tab", { name: "Messages" }).click();
+    await page.getByText("No messages yet").waitFor();
+    if (width < 1280) await page.keyboard.press("Escape");
+  }
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Dashboard" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await page.getByRole("button", { name: "Toggle inbox" }).click();
+  await page.reload();
+  await page.locator('button[aria-label="Toggle navigation"][aria-expanded="false"]').waitFor();
+  await page.locator('button[aria-label="Toggle inbox"][aria-expanded="false"]').waitFor();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Search" }).fill("Launch test");
+  await page.getByRole("link", { name: "Launch test" }).click();
+  await page.getByText("Projects you lead").waitFor();
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Team directory" }).waitFor();
   await page.getByRole("button", { name: "Invite member" }).click();
   await page.getByLabel("Employee email").fill("invitee@example.test");
@@ -70,7 +103,7 @@ try {
   await page.getByLabel("Workspace name").fill("Example team");
   await page.getByRole("button", { name: "Save name" }).click();
   await page.getByRole("heading", { name: "Example team" }).waitFor({ timeout: 10000 });
-  await page.getByRole("link", { name: "Workspaces" }).click();
+  await page.getByRole("link", { name: "Workspaces", exact: true }).click();
   const cookies = await page.context().cookies();
   assert.ok(cookies.some((c) => c.name.endsWith("session-token") && c.httpOnly));
   await page.getByText("Sign out from all devices").click();

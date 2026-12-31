@@ -1,5 +1,11 @@
 # Nexora visual specification
 
+## Phase 05 workspace shell
+
+The selected workspace opens on Dashboard. At 1280px the inbox becomes a persistent 320px panel. Below that width the bell opens a drawer. The sidebar collapses from 216px to 64px and becomes a modal drawer below 768px. Escape dismisses the drawers and search. Ctrl/Cmd+K searches available workspace pages, permitted directory entries and active projects led by the user. Arrow keys, Home and End switch inbox tabs.
+
+Sidebar width, desktop inbox visibility and tab preference use browser storage keyed by user and workspace. Theme follows the existing device-level next-themes preference. The task ring is neutral while task data is unavailable. Dashes indicate missing sources. Trends, sparklines and unread indicators require actual history or unread events. Preview panels and future pages display empty states.
+
 ## Phase 02 implementation
 
 Public pages use the shared PublicShell and local next-themes preference (light, dark or system). The root data-theme attribute selects the approved tokens before hydration. Account preference synchronization belongs to authentication development. The shared UI directory contains buttons, inputs, cards, badges, dialogs, dropdowns, tables, tooltips and skeletons. Feedback components are under components/feedback. Dialog, dropdown and tooltip behavior uses Radix primitives with Tailwind styling.

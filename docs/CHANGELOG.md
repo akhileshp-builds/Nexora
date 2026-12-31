@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 05 • Dashboard and application layout
+
+- Made the authenticated workspace open on a responsive dashboard with scoped search, navigation, profile and inbox controls.
+- Added project creation for active Owners and Admins, lead-scoped project counts and empty states for upcoming modules.
+- Added permission, isolation, device preference and responsive browser checks.
+
 ## Phase 04 • Authorization and admin console
 
 - Added workspace selection, creation, renaming, member directory, role editing, suspension and removal.

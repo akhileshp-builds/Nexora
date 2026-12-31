@@ -13,6 +13,7 @@ const access = {
 const target = { id, version: z.number().int().positive() };
 export const commands = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), name }),
+  z.strictObject({ action: z.literal("project"), name }),
   z.strictObject({ action: z.literal("rename"), name, revision: z.number().int().nonnegative() }),
   z.strictObject({ action: z.literal("invite"), email, ...access }),
   z.strictObject({ action: z.literal("edit"), ...target, ...access }),

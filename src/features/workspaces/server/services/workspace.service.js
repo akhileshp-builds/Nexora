@@ -7,6 +7,8 @@ import { limit } from "../../../identity/server/services/account.service.js";
 import { roles, canManage, canAssign } from "../../permissions.js";
 import { ApiError } from "../../../../server/http/errors.js";
 import { sendLink } from "../../../../server/integrations/mail.js";
+import { Project } from "../../../projects/server/project.model.js";
+import { canCreateProject } from "../../../dashboard/navigation.js";
 function check(condition, code = "FORBIDDEN") {
   if (!condition) throw new ApiError(code);
 }
@@ -137,7 +139,18 @@ export async function dashboard(workspaceId, userId) {
   const logs = allowed("audit")
     ? await AuditLog.find({ workspaceId }).sort({ createdAt: -1 }).limit(30).lean()
     : [];
-  return JSON.parse(JSON.stringify({ space, actor, team, invitations, logs, asOf: Date.now() }));
+  const projects = await Project.find({
+    workspaceId,
+    leadId: userId,
+    generation: actor.generation,
+    status: "active",
+  })
+    .select("name dueAt")
+    .sort({ createdAt: -1 })
+    .lean();
+  return JSON.parse(
+    JSON.stringify({ space, actor, team, projects, invitations, logs, asOf: Date.now() }),
+  );
 }
 async function grant(workspaceId, user, command, session) {
   const invitation = await Invitation.findOne({
@@ -220,7 +233,23 @@ export async function execute(workspaceId, userId, command) {
       return;
     }
     const permission = { restore: "suspend", cancel: "invite", resend: "invite" }[action] ?? action;
-    const actor = await requireMembership(workspaceId, userId, permission, session);
+    const actor = await requireMembership(
+      workspaceId,
+      userId,
+      action === "project" ? null : permission,
+      session,
+    );
+    if (action === "project") {
+      check(canCreateProject(actor));
+      const key = command.name.normalize("NFKC").toLowerCase();
+      check(!(await Project.exists({ workspaceId, key }).session(session)), "CONFLICT");
+      const [project] = await Project.create(
+        [{ workspaceId, key, name: command.name, leadId: userId, generation: actor.generation }],
+        { session },
+      );
+      await audit(workspaceId, userId, action, project, session);
+      return;
+    }
     let target, mail;
     if (action === "rename") {
       check(space.revision === command.revision, "CONFLICT");
@@ -279,6 +308,7 @@ export async function execute(workspaceId, userId, command) {
         );
         target.status = { restore: "active", suspend: "suspended", remove: "removed" }[action];
       }
+      if (action === "remove") target.generation++;
       target.version++;
       await target.save({ session });
       await Invitation.updateMany(

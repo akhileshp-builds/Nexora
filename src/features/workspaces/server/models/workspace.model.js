@@ -1,5 +1,6 @@
 import "server-only";
 import mongoose from "mongoose";
+import { Project } from "../../../projects/server/project.model.js";
 import { roles, permissions } from "../../permissions.js";
 const { Schema } = mongoose;
 const id = { type: Schema.Types.ObjectId, required: true };
@@ -24,6 +25,7 @@ export const Membership = model(
   {
     ...access,
     userId: id,
+    generation: { type: Number, default: 1 },
     status: { type: String, enum: ["active", "suspended", "removed"], default: "active" },
   },
   [[{ workspaceId: 1, userId: 1 }, { unique: true }], [{ userId: 1, status: 1 }]],
@@ -67,7 +69,7 @@ export const AuditLog = model(
 let setup;
 async function initialize() {
   await Promise.all(
-    [Workspace, Membership, Invitation, AuditLog, Role, Permission].map((type) =>
+    [Workspace, Membership, Invitation, AuditLog, Role, Permission, Project].map((type) =>
       type.createIndexes(),
     ),
   );
