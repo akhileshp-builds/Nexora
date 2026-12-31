@@ -1,0 +1,33 @@
+# Nexora visual specification
+
+The reference shows the same workspace in two themes. Preserve the information hierarchy, replace WorkSync with Nexora and use synthetic names. The external sun and moon labels explain the comparison and stay outside the product. Use one live theme at a time.
+
+## Semantic CSS variables
+
+|Token|Light|Dark|
+|---|---|---|
+|--background|#F6F8F7|#0F1412|
+|--surface|#FFFFFF|#161D1A|
+|--elevated|#F1F5F3|#1E2723|
+|--border|#E2E8E4|#26312C|
+|--foreground|#0F1714|#E8EFEA|
+|--muted-foreground|#64746E|#94A39B|
+|--accent|#059669|#10B981|
+|--active|#ECFDF5|rgba(16,185,129,0.12)|
+|--action|#047857|#10B981|
+|--on-action|#FFFFFF|#0F1412|
+|--danger|#B42318|#FDA29B|
+
+Centralize in styles/tokens.css under root and data-theme. Map Tailwind and shadcn semantic utilities there. Extra action and danger pairs are proposed for contrast. Use foreground for small text wherever muted fails contrast. Persist system, light or dark preference on the account, render initial preference before paint and honor system changes in automatic mode.
+
+## Layout proposal
+
+- At 1280px and up use a 216px navigation rail collapsing to 64px, fluid center with 24px gutters and a 320px collapsible inbox. A 56px header spans center and inbox with search, Ctrl/Cmd+K, bell, help and profile.
+- Keep workspace switcher above Dashboard, My Work, Projects, Tasks, Time Tracking, Team, Resources, Reports, Calendar, Starred and Recents. Pin Settings below. Show sign out in profile. Hide unauthorized controls.
+- Lead with local greeting and authorized Create Project. Show active projects, open tasks, online team and worked hours. Place project progress table and labeled status donut below. Use [metric definitions](DATABASE_SCHEMA.md). Pair sparklines with text and show avatar overflow counts.
+- Inbox tabs switch Notifications and Messages with unread counts, timestamped previews and full-list links. Keep selection and collapse state per workspace and device.
+- At 768–1279px use compact rail, inbox drawer and two KPI columns. Below 768px use drawers for both sides, single-column panels, locally scrollable tables and full-screen chat. Test at 320px and 200% zoom.
+
+Use Geist or Inter, 14–16px body, 12px minimum labels, 24px headings and tabular figures. Use Lucide React icons with text alternatives. Adopt 4px spacing increments, 10px card corners, 1px borders and minimal shadow. Limit transitions to 120–180ms and honor reduced motion. Avoid gradients, neon and glass effects.
+
+Target WCAG 2.2 AA. Check 4.5:1 normal text, 3:1 large text and meaningful controls. Provide visible focus, skip navigation, named landmarks, arrow-key tabs, modal focus containment and return, Escape, captions and transcript, keyboard task moves, grid navigation and text equivalents for charts. Never convey status solely by color. Design skeleton, empty, denied, retry, stale edit and disconnected states with live status announcements.
