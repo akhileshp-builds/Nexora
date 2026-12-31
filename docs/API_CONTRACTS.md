@@ -1,5 +1,17 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 07
+
+This section supersedes the proposed task endpoints below. Project detail includes tasks and comments. POST /api/v1/workspaces/{workspaceId}/tasks uses the authenticated project origin and X-Nexora guard. Send projectId and action. Except on create, send taskId and the last observed positive version. Success returns data.key and meta.requestId. Refresh after writes or 409 conflicts. Forbidden operations return 403 and inaccessible scopes return 404.
+
+- create and edit take a complete fields object per [task schema](../src/features/tasks/schemas/task.schema.js). Use explicit null for absent dates, estimates, parent and people. Priorities are Critical, High, Medium (UI default), Low and Lowest.
+- move takes status and optional zero-based destination index (append by default). Return from Review and reopen from Done require reason. Only the designated reviewer can approve or return. A lead can replace an unavailable reviewer via action reviewer with a new reviewer ID. A solo project needs another contributor to finish work.
+- comment takes body and mentions (project member IDs). Mentions are displayed in context. Delivery is deferred to the notifications phase.
+
+### Phase 07 assumptions
+
+Dates are calendar strings with overdue evaluated after the due day in UTC. Blocked and dependencies are informational. Descriptions support bold, italic and inline code. Attachments are external HTTPS links with access controlled at the destination. Nexora does not fetch or host those files. Dashboard counts include subtasks in visible active projects. Progress is rounded Done / total × 100 and absent without tasks.
+
 ## Implemented in Phase 01
 
 Public GET /api/v1/health returns HTTP 200 with `{"data":{"status":"ok"},"meta":{"requestId":"<uuid>"}}`, a matching X-Request-Id header and Cache-Control no-store. This measures process liveness only. It never returns environment, database or host details. Remaining routes below are planned.

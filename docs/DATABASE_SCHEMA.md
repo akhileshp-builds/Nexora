@@ -1,5 +1,12 @@
 # MongoDB logical model
 
+## Phase 07 implementation
+
+[Task models](../src/features/tasks/server/task.model.js) supersede the planned task records below. Project.taskSequence increments transactionally. The task key captures the project key at creation and is unique within workspace and project. Parent is immutable and limited to one level. Dependencies form an acyclic graph within the project. TaskComment stores taskId, workspaceId, projectId, author, body and mention IDs separately. Task and comment mutations increment the task version and write ProjectActivity in the same transaction.
+
+Board reads order by position within status. A move rewrites changed positions and versions in the destination column. Source gaps are valid. Workspace revision serializes writes against membership changes. The current implementation loads full project task sets and comments for detail and scans project task metadata for writes. Measure large projects before scaling and introduce pagination and sparse ranks if needed.
+
+
 Proposed Mongoose collections. Every record has _id ObjectId, createdAt and updatedAt UTC Date, version integer starting at 1. IDs are ObjectIds unless otherwise stated. At suffix denotes UTC Date, counts and sequence numbers are nonnegative integers, flags are booleans, other labels are bounded strings. ? means optional. W means required workspaceId. P means W plus projectId. Expand prefixes in both fields and indexes. U is unique, I is a query index, TTL is expiresAt with expireAfterSeconds 0. Additional indexes require query-plan evidence.
 
 ```mermaid

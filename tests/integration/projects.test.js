@@ -1,3 +1,5 @@
+import { executeTask } from "@/features/tasks/server/task.service";
+import { taskCommands } from "@/features/tasks/schemas/task.schema";
 import { it, expect, vi, beforeAll, afterAll } from "vitest";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
@@ -73,6 +75,96 @@ it("creates scoped projects and rejects duplicate keys and unauthorized creation
   await expect(projectDetail(b, owner, project)).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect((await dashboard(w, member)).projects).toHaveLength(0);
   expect((await projectDetail(w, owner, project)).project.createdBy).toBe(owner);
+});
+it("serializes task writes and enforces independent approval without partial writes", async () => {
+  const projectId = (
+    await executeProject(w, owner, { action: "create", ...fields, key: "TSK", name: "Task test" })
+  ).id;
+  const run = (user, c) => executeTask(w, user, taskCommands.parse({ projectId, ...c }));
+  const fieldsForTask = {
+    title: "Ship",
+    description: "**Ready**",
+    type: "Feature",
+    priority: "High",
+    blocked: false,
+    start: null,
+    due: null,
+    hours: 2,
+    labels: [],
+    parent: null,
+    dependencies: [],
+    attachments: [],
+    assignee: member,
+    reviewer: owner,
+  };
+  const create = { action: "create", fields: fieldsForTask };
+  await expect(run(owner, create)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await executeProject(w, owner, {
+    action: "member",
+    projectId,
+    userId: member,
+    role: "contributor",
+  });
+  const keys = await Promise.all([run(owner, create), run(owner, create)]);
+  expect(new Set(keys.map((x) => x.key)).size).toBe(2);
+  const read = () => projectDetail(w, owner, projectId);
+  const first = (await read()).tasks[0];
+  const target = { taskId: first._id, version: 1 };
+  async function unchanged(user, c, code) {
+    const before = await read();
+    await expect(run(user, c)).rejects.toMatchObject({ code });
+    const after = await read();
+    expect(after.tasks).toEqual(before.tasks);
+    expect(after.activity).toEqual(before.activity);
+    expect(after.comments).toEqual(before.comments);
+  }
+  await unchanged(
+    member,
+    { ...target, action: "edit", fields: { ...fieldsForTask, assignee: owner, reviewer: null } },
+    "FORBIDDEN",
+  );
+  await unchanged(member, { ...target, action: "move", status: "Done" }, "FORBIDDEN");
+  expect(() =>
+    taskCommands.parse({ ...create, projectId, fields: { ...fieldsForTask, reviewer: member } }),
+  ).toThrow();
+  const edit = { ...target, action: "edit", fields: { ...fieldsForTask, title: "Updated" } };
+  const races = await Promise.allSettled([
+    run(member, edit),
+    run(owner, { ...edit, fields: { ...fieldsForTask, title: "Other" } }),
+  ]);
+  expect(races.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(races.find((r) => r.status === "rejected").reason.code).toBe("CONFLICT");
+  await unchanged(member, edit, "CONFLICT");
+  const move = (version, status, index) => ({ ...target, action: "move", status, version, index });
+  await run(member, move(2, "Backlog", 1));
+  expect((await read()).tasks[1]._id).toBe(first._id);
+  await run(member, move(3, "To Do"));
+  await run(member, move(4, "In Progress"));
+  await run(member, move(5, "Review"));
+  await unchanged(member, move(6, "Done"), "FORBIDDEN");
+  await unchanged(
+    owner,
+    { ...target, action: "reviewer", version: 6, reviewer: member },
+    "FORBIDDEN",
+  );
+  await unchanged(
+    owner,
+    { ...target, action: "reviewer", version: 6, reviewer: owner },
+    "FORBIDDEN",
+  );
+  await unchanged(owner, move(6, "In Progress"), "INVALID_REQUEST");
+  await run(owner, { ...move(6, "In Progress"), reason: "Revise" });
+  await run(member, move(7, "Review"));
+  await run(owner, move(8, "Done"));
+  await run(member, {
+    ...target,
+    version: 9,
+    action: "comment",
+    body: "Thanks",
+    mentions: [owner],
+  });
+  expect((await read()).comments[0].mentions).toEqual([owner]);
+  expect((await dashboard(w, owner)).projects.find((p) => p._id === projectId).progress).toBe(50);
 });
 it("assigns members, permits read and rejects edits, updates and archives", async () => {
   await executeProject(w, owner, {

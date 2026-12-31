@@ -1,3 +1,5 @@
+import { taskList } from "@/features/tasks/server/task.repository";
+import { TaskList } from "@/features/tasks/components/TaskList";
 import { redirect, notFound } from "next/navigation";
 import { sessionUser } from "@/server/auth/options";
 import { dashboard } from "@/features/workspaces/server/services/workspace.service";
@@ -22,12 +24,22 @@ export default async function WorkspacePage({ params, searchParams }) {
     if (error.code === "NOT_FOUND") notFound();
     throw error;
   });
-  const { view = "dashboard", q = "" } = await searchParams;
+  const { view = "dashboard", q = "", task = "" } = await searchParams;
   const views = availableViews(data.actor);
   if (!views.includes(view)) notFound();
   const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
   let content;
-  if (view === "projects") {
+  if (view === "tasks" || view === "work")
+    content = (
+      <section className="grid gap-4">
+        <h1 className="text-2xl font-semibold">{sections[view]}</h1>
+        <TaskList
+          projects={data.projects}
+          tasks={await taskList(workspaceId, data.projects, view === "work" ? user.id : null)}
+        />
+      </section>
+    );
+  else if (view === "projects") {
     if (q && !id.safeParse(q).success) notFound();
     const detail = q
       ? await projectDetail(workspaceId, user.id, q).catch((error) => {
@@ -37,7 +49,8 @@ export default async function WorkspacePage({ params, searchParams }) {
       : null;
     content = (
       <ProjectConsole
-        key={q || "projects"}
+        initialTask={task}
+        key={q + task || "projects"}
         workspaceId={workspaceId}
         projects={data.projects}
         folders={await workspaceFolders(workspaceId, user.id)}

@@ -1,5 +1,10 @@
 # Verification plan
 
+## Phase 07
+
+Run npm test for replica-set task races, version conflicts, assignment, workflow and independent approval checks. Rejected commands must leave persisted tasks, comments and activity unchanged. Run npm run build followed by npm run test:auth for synthetic login, task creation, pointer movement, reload, simulated rejected move rollback and keyboard movement. These use disposable MongoDB data. The separate snapshot test remains opt-in.
+
+
 Phase 01 uses Vitest in Node, strict ESLint checks, Prettier, a production build and HTTP checks against a running local Next.js process. See [test commands](../README.md). CI runs the offline suites and build. The optional transaction test requires an explicitly injected disposable database URI.
 
 Phase 00 checks documentation only. Future tests use disposable synthetic fixtures and a transaction-capable isolated replica set. Never reset an existing database. Generate unique namespaces and assert environment identity before fixture cleanup.

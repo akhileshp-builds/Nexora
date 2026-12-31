@@ -92,6 +92,46 @@ try {
   await page.getByRole("textbox", { name: "Search" }).fill("Launch test");
   await page.getByRole("link", { name: "Launch test" }).click();
   await page.getByRole("heading", { name: "Launch test", exact: true }).waitFor();
+  const board = page.getByRole("button", { name: "Task Board" });
+  await board.click();
+  await page.getByRole("button", { name: "New task" }).click();
+  await page.getByLabel("Task title").fill("Persist movement");
+  await page.getByRole("button", { name: "Create task" }).click();
+  const handle = page.getByRole("button", { name: /^Drag / });
+  await handle.waitFor();
+  const todo = page.getByRole("region", { name: "To Do" });
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/tasks") && r.request().method() === "POST",
+    { timeout: 10000 },
+  );
+  await handle.dragTo(todo, { steps: 20 });
+  assert.equal((await saved).status(), 200);
+  await page.reload();
+  await board.click();
+  await todo.getByText("Persist movement").waitFor({ timeout: 10000 });
+  await page.route(
+    "**/tasks",
+    (route) => route.fulfill({ status: 403, json: { error: { message: "Test move rejected" } } }),
+    { times: 1 },
+  );
+  await handle.dragTo(page.getByRole("region", { name: "Backlog" }), { steps: 20 });
+  await page.getByText("Test move rejected").waitFor({ timeout: 10000 });
+  await todo.getByText("Persist movement").waitFor({ timeout: 10000 });
+  await todo.getByText("Persist movement").press("Enter");
+  const back = page.getByRole("button", { name: "Move to Backlog" });
+  await back.waitFor();
+  const moved = page.waitForResponse(
+    (r) => r.url().endsWith("/tasks") && r.request().method() === "POST",
+    { timeout: 10000 },
+  );
+  await back.press("Enter");
+  assert.equal((await moved).status(), 200);
+  await page.reload();
+  await board.click();
+  await page
+    .getByRole("region", { name: "Backlog" })
+    .getByText("Persist movement")
+    .waitFor({ timeout: 10000 });
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Team directory" }).waitFor();
   await page.getByRole("button", { name: "Invite member" }).click();

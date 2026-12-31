@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 07 • Task management
+
+- Added project boards with keyboard controls, list and table views, workspace Tasks and My Work.
+- Added task details, independent review, comments, mentions, dependencies, subtasks and linked attachments.
+- Added transactional ordering, version checks, project activity and task-derived dashboard metrics.
+
 ## Phase 06 • Project management
 
 - Added project metadata, scoped member assignment, archival, project folders, milestones and activity.

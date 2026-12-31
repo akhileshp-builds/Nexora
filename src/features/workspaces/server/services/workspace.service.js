@@ -7,7 +7,12 @@ import { limit } from "../../../identity/server/services/account.service.js";
 import { roles, canManage, canAssign } from "../../permissions.js";
 import { ApiError } from "../../../../server/http/errors.js";
 import { sendLink } from "../../../../server/integrations/mail.js";
-import { createProject, visibleProjects } from "../../../projects/server/project.service.js";
+import { taskCounts } from "../../../tasks/server/task.repository.js";
+import {
+  createProject,
+  visibleProjects,
+  progress,
+} from "../../../projects/server/project.service.js";
 function check(condition, code = "FORBIDDEN") {
   if (!condition) throw new ApiError(code);
 }
@@ -139,6 +144,11 @@ export async function dashboard(workspaceId, userId) {
     ? await AuditLog.find({ workspaceId }).sort({ createdAt: -1 }).limit(30).lean()
     : [];
   const projects = await visibleProjects(workspaceId, actor);
+  const counts = await taskCounts(workspaceId, projects);
+  for (const p of projects) {
+    p.counts = counts.get(String(p._id));
+    p.progress = progress(p.counts.Done || 0, p.counts.total);
+  }
   return JSON.parse(
     JSON.stringify({ space, actor, team, projects, invitations, logs, asOf: Date.now() }),
   );

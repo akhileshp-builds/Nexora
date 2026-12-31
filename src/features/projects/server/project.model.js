@@ -20,6 +20,7 @@ const schema = new mongoose.Schema(
     startAt: Date,
     folderId: { type: mongoose.Schema.Types.ObjectId, default: null },
     archivedAt: { type: Date, default: null },
+    taskSequence: Number,
     version: { type: Number, default: 1 },
     dueAt: Date,
   },

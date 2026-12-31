@@ -1,4 +1,5 @@
 import "server-only";
+import { projectTasks } from "../../tasks/server/task.repository.js";
 import mongoose from "mongoose";
 import { Project } from "./project.model.js";
 import { ProjectMembership, Folder, Milestone, ProjectActivity } from "./project-access.model.js";
@@ -15,7 +16,7 @@ const check = (condition, code = "FORBIDDEN") => {
 };
 const admin = (actor) => ["owner", "admin"].includes(actor.role);
 const generation = (actor) => actor.generation ?? 1;
-async function membership(workspaceId, userId, session) {
+export async function membership(workspaceId, userId, session) {
   const actor = await Membership.findOne({ workspaceId, userId, status: "active" }).session(
     session,
   );
@@ -40,7 +41,7 @@ export async function visibleProjects(workspaceId, actor, session = null) {
     .session(session)
     .lean();
 }
-async function projectAccess(workspaceId, actor, projectId, session) {
+export async function projectAccess(workspaceId, actor, projectId, session) {
   const project = await Project.findOne({ _id: projectId, workspaceId }).session(session);
   check(project, "NOT_FOUND");
   const lead =
@@ -57,7 +58,7 @@ async function projectAccess(workspaceId, actor, projectId, session) {
     role: lead ? "lead" : grant?.role === "contributor" ? "contributor" : "viewer",
   };
 }
-const record = (project, actor, event, session) =>
+export const record = (project, actor, event, session) =>
   ProjectActivity.create(
     [{ workspaceId: project.workspaceId, projectId: project._id, actorId: actor.userId, event }],
     { session },
@@ -151,10 +152,14 @@ export async function projectDetail(workspaceId, userId, projectId) {
   return JSON.parse(
     JSON.stringify({
       project,
+      ...(await projectTasks(scope)),
+      userId,
       role,
+      taskReadOnly: actor.role === "viewer",
       people,
       members: members.map((m) => ({
         userId: m.userId,
+        taskReadOnly: m.role === "viewer",
         role:
           String(m.userId) === String(project.leadId) && m.generation === project.generation
             ? "lead"

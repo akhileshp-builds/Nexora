@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/Dialog";
-import { EmptyState } from "@/components/feedback/EmptyState";
+
 const selectClass = "w-full rounded-lg border bg-card p-3 text-sm";
 const statuses = ["active", "planned", "on-hold", "completed"];
 const tabs = [
@@ -108,10 +108,18 @@ function folderPath(folder, folders) {
   }
   return names.join(" / ");
 }
-export default function ProjectConsole({ workspaceId, projects, folders, detail, canCreate }) {
+import TaskPanel from "@/features/tasks/components/TaskPanel";
+export default function ProjectConsole({
+  initialTask,
+  workspaceId,
+  projects,
+  folders,
+  detail,
+  canCreate,
+}) {
   const router = useRouter();
   const [panel, setPanel] = useState(null);
-  const [tab, setTab] = useState("Overview");
+  const [tab, setTab] = useState(initialTask ? "Task List" : "Overview");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("recent");
@@ -280,7 +288,12 @@ export default function ProjectConsole({ workspaceId, projects, folders, detail,
                     "Manager",
                     detail.people.find((p) => p.id === project.leadId)?.name ?? "Unavailable",
                   ],
-                  ["Progress", "Task data unavailable"],
+                  [
+                    "Progress",
+                    projects.find((p) => p._id === project._id)?.progress == null
+                      ? "No tasks"
+                      : projects.find((p) => p._id === project._id).progress + "%",
+                  ],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-muted-foreground">{label}</dt>
@@ -333,8 +346,15 @@ export default function ProjectConsole({ workspaceId, projects, folders, detail,
                 <p>No activity yet.</p>
               )}
             </Card>
+          ) : tab === "Project Chat" ? (
+            <p>Project chat is coming soon.</p>
           ) : (
-            <EmptyState title={tab} description="This module is coming soon." />
+            <TaskPanel
+              key={tab}
+              detail={detail}
+              board={tab === "Task Board"}
+              initialTask={initialTask}
+            />
           )}
         </>
       ) : (
