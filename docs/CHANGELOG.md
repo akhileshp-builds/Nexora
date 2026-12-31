@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 06 • Project management
+
+- Added project metadata, scoped member assignment, archival, project folders, milestones and activity.
+- Integrated the project directory, detail views, scoped search and dashboard project counts.
+- Added project access, duplicate key, folder cycle and archival tests.
+
 ## Phase 05 • Dashboard and application layout
 
 - Made the authenticated workspace open on a responsive dashboard with scoped search, navigation, profile and inbox controls.

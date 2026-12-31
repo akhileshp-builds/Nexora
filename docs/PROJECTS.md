@@ -1,0 +1,11 @@
+# Phase 06 projects
+
+Owners and Admins create projects. A new project is private by default and its creator is the initial manager (lead). Leads can edit, archive, restore, transfer management, assign active workspace members as contributors or viewers and organize folders and milestones. Workspace-visible projects allow active workspace members to read. Private projects require a current explicit grant or the current lead identity. Workspace removal invalidates earlier memberships through the generation field. Archived projects remain available to assigned members. No permanent project deletion endpoint exists.
+
+The project manager is stored as leadId. The initial owner of creation is createdBy. Legacy Phase 05 records retain their key, lead and dates. Defaults provide normal priority, private visibility and version 1. Legacy creation attribution may be absent. The directory exposes all authorized projects and allows search, status filtering and sorting by due date, name and creation date.
+
+GET /api/v1/workspaces/{workspaceId}/projects returns visible projects and workspace folders, or a scoped detail when projectId is supplied. POST uses the existing same-origin mutation header. Actions include create, edit, archive, restore, member, folder and milestone. Project edits and archive operations use version checks. Workspace revision writes serialize mutations with membership changes. Unique indexes prevent duplicate keys, memberships and sibling folders. Folder moves remain within the same workspace and project scope and check all ancestors. Workspace folders organize projects and project folders organize future resource items.
+
+The project directory provides Overview, Task Board, Task List, Timeline, Members, Resources, Project Chat and Activity History. Timeline manages dated milestones. Resources manages nested folders. Task and chat views await their data modules. Progress is prepared as completed divided by total, with null for an empty denominator. Activity is separate from security audit records. Assigned members join immediately through authorized roster management after workspace verification.
+
+Test with the isolated MongoDB replica-set suite. The existing external transaction test requires its dedicated URI.

@@ -5,6 +5,9 @@ import { id } from "@/features/workspaces/schemas/workspace.schema";
 import Console from "@/features/workspaces/components/Console";
 import Shell from "@/features/dashboard/components/Shell";
 import Overview from "@/features/dashboard/components/Overview";
+import ProjectConsole from "@/features/projects/components/ProjectConsole";
+import { projectDetail, workspaceFolders } from "@/features/projects/server/project.service";
+import { canCreateProject } from "@/features/dashboard/navigation";
 import { availableViews, sections } from "@/features/dashboard/navigation";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import AccountActions from "@/features/identity/components/AccountActions";
@@ -24,16 +27,32 @@ export default async function WorkspacePage({ params, searchParams }) {
   if (!views.includes(view)) notFound();
   const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
   let content;
-  if (view === "dashboard" || view === "projects")
+  if (view === "projects") {
+    if (q && !id.safeParse(q).success) notFound();
+    const detail = q
+      ? await projectDetail(workspaceId, user.id, q).catch((error) => {
+          if (error.code === "NOT_FOUND") notFound();
+          throw error;
+        })
+      : null;
+    content = (
+      <ProjectConsole
+        key={q || "projects"}
+        workspaceId={workspaceId}
+        projects={data.projects}
+        folders={await workspaceFolders(workspaceId, user.id)}
+        detail={detail}
+        canCreate={canCreateProject(data.actor)}
+      />
+    );
+  } else if (view === "dashboard")
     content = (
       <Overview
-        data={
-          view === "projects" && q
-            ? { ...data, projects: data.projects.filter((p) => p._id === q) }
-            : data
-        }
+        data={{
+          ...data,
+          projects: data.projects.filter((p) => !p.archivedAt && p.status === "active"),
+        }}
         name={user.name}
-        projectsOnly={view === "projects"}
       />
     );
   else if (view === "team" || view === "admin")
@@ -64,7 +83,7 @@ export default async function WorkspacePage({ params, searchParams }) {
       views={views}
       view={view}
       people={people}
-      projects={data.projects}
+      projects={data.projects.filter((p) => !p.archivedAt)}
     >
       {content}
     </Shell>

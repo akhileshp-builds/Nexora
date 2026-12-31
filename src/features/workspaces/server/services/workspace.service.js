@@ -7,8 +7,7 @@ import { limit } from "../../../identity/server/services/account.service.js";
 import { roles, canManage, canAssign } from "../../permissions.js";
 import { ApiError } from "../../../../server/http/errors.js";
 import { sendLink } from "../../../../server/integrations/mail.js";
-import { Project } from "../../../projects/server/project.model.js";
-import { canCreateProject } from "../../../dashboard/navigation.js";
+import { createProject, visibleProjects } from "../../../projects/server/project.service.js";
 function check(condition, code = "FORBIDDEN") {
   if (!condition) throw new ApiError(code);
 }
@@ -139,15 +138,7 @@ export async function dashboard(workspaceId, userId) {
   const logs = allowed("audit")
     ? await AuditLog.find({ workspaceId }).sort({ createdAt: -1 }).limit(30).lean()
     : [];
-  const projects = await Project.find({
-    workspaceId,
-    leadId: userId,
-    generation: actor.generation,
-    status: "active",
-  })
-    .select("name dueAt")
-    .sort({ createdAt: -1 })
-    .lean();
+  const projects = await visibleProjects(workspaceId, actor);
   return JSON.parse(
     JSON.stringify({ space, actor, team, projects, invitations, logs, asOf: Date.now() }),
   );
@@ -240,13 +231,7 @@ export async function execute(workspaceId, userId, command) {
       session,
     );
     if (action === "project") {
-      check(canCreateProject(actor));
-      const key = command.name.normalize("NFKC").toLowerCase();
-      check(!(await Project.exists({ workspaceId, key }).session(session)), "CONFLICT");
-      const [project] = await Project.create(
-        [{ workspaceId, key, name: command.name, leadId: userId, generation: actor.generation }],
-        { session },
-      );
+      const project = await createProject(workspaceId, actor, command, session);
       await audit(workspaceId, userId, action, project, session);
       return;
     }

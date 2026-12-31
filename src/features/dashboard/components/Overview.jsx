@@ -1,5 +1,6 @@
 import { Folder, SquareCheck, Users, Clock, ChartColumn, ChartPie, FolderOpen } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import Link from "next/link";
 import {
   Table,
   TableHead,
@@ -70,7 +71,12 @@ export default function Overview({ data, name, projectsOnly = false }) {
                 projects.map((item) => (
                   <TableRow key={item._id}>
                     <TableCell className="max-w-52 break-words p-4 font-medium">
-                      {item.name}
+                      <Link
+                        className="text-primary hover:underline"
+                        href={"/workspace/" + space._id + "?view=projects&q=" + item._id}
+                      >
+                        {item.name}
+                      </Link>
                     </TableCell>
                     <TableCell>—</TableCell>
                     <TableCell>—</TableCell>

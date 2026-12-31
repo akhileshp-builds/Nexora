@@ -91,7 +91,7 @@ try {
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox", { name: "Search" }).fill("Launch test");
   await page.getByRole("link", { name: "Launch test" }).click();
-  await page.getByText("Projects you lead").waitFor();
+  await page.getByRole("heading", { name: "Launch test", exact: true }).waitFor();
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   await page.getByRole("heading", { name: "Team directory" }).waitFor();
   await page.getByRole("button", { name: "Invite member" }).click();

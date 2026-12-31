@@ -1,6 +1,7 @@
 import "server-only";
 import mongoose from "mongoose";
 import { Project } from "../../../projects/server/project.model.js";
+import { prepareProjectIndexes } from "../../../projects/server/project-access.model.js";
 import { roles, permissions } from "../../permissions.js";
 const { Schema } = mongoose;
 const id = { type: Schema.Types.ObjectId, required: true };
@@ -68,6 +69,7 @@ export const AuditLog = model(
 );
 let setup;
 async function initialize() {
+  await prepareProjectIndexes();
   await Promise.all(
     [Workspace, Membership, Invitation, AuditLog, Role, Permission, Project].map((type) =>
       type.createIndexes(),
