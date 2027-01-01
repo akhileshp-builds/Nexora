@@ -1,3 +1,4 @@
+import { Timestamp } from "@/features/settings/components/Preferences";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import { sheet, types } from "../schemas/sheet.schema";
@@ -310,7 +311,7 @@ export default function Editor({ api, item, folders, back, reload }) {
         <summary>Recent revisions at opening · reload to refresh</summary>
         {item.history.map((r) => (
           <p key={r.version}>
-            v{r.version} · {r.action} · {r.count} rows · {new Date(r.createdAt).toLocaleString()} ·{" "}
+            v{r.version} · {r.action} · {r.count} rows · {<Timestamp value={r.createdAt} />} ·{" "}
             {r.actor}
           </p>
         ))}

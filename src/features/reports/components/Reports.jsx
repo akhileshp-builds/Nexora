@@ -1,4 +1,5 @@
 "use client";
+import { useZone } from "@/features/settings/components/Preferences";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { DateTime } from "luxon";
@@ -64,6 +65,7 @@ function Table({ title, rows, fields }) {
   );
 }
 export default function Reports({ workspaceId, userId, admin }) {
+  const preferredZone = useZone();
   const [revision, bump] = useState(0);
   const [category, choose] = useState(0),
     [period, setPeriod] = useState("Monthly"),
@@ -76,11 +78,11 @@ export default function Reports({ workspaceId, userId, admin }) {
   const config = categories[category];
   useEffect(() => {
     const init = setTimeout(() => {
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      setFilters({ zone, ...range("Monthly", DateTime.now().toISODate(), zone) });
+      const zone = preferredZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      setFilters({ zone, ...range("Monthly", DateTime.now().setZone(zone).toISODate(), zone) });
     }, 0);
     return () => clearTimeout(init);
-  }, []);
+  }, [preferredZone]);
   const query = filters
     ? new URLSearchParams(
         Object.entries({ ...filters, ...(selfOnly && { member: userId }) }).filter(([, v]) => v),
@@ -247,8 +249,11 @@ export default function Reports({ workspaceId, userId, admin }) {
               className="self-end"
               onClick={() => {
                 setPeriod("Monthly");
-                const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                setFilters({ zone, ...range("Monthly", DateTime.now().toISODate(), zone) });
+                const zone = preferredZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+                setFilters({
+                  zone,
+                  ...range("Monthly", DateTime.now().setZone(zone).toISODate(), zone),
+                });
               }}
             >
               Reset filters

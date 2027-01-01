@@ -19,6 +19,8 @@ function model(name, fields, indexes = []) {
 }
 export const Workspace = model("Workspace", {
   name: { type: String, required: true },
+  logo: String,
+  policy: mongoose.Schema.Types.Mixed,
   revision: { type: Number, default: 0 },
 });
 export const Membership = model(

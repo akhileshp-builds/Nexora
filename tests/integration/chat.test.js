@@ -108,6 +108,17 @@ it("suppresses discovery, gates contact transitions and isolates one persistent 
   await post(b, { ...receipt, read: true });
   expect((await list(b))[0].unread).toBe(0);
   expect((await read()).peer.read).toBe(1);
+  await User.updateOne(
+    { _id: b },
+    { $set: { preferences: { receipts: false, presence: false, lastSeen: false } } },
+  );
+  expect((await read()).peer).toMatchObject({ read: 0, delivered: 1 });
+  expect((await list(b))[0].unread).toBe(0);
+  expect((await list(a))[0]).toMatchObject({ status: "offline", lastSeen: null });
+  expect(
+    Object.keys((await tokenParams(w, b)).capability).some((k) => k.includes(":presence:")),
+  ).toBe(false);
+  await User.updateOne({ _id: b }, { $unset: { preferences: 1 } });
   await post(b, { action: "react", conversationId, seq: 1, emoji: "👍" });
   expect((await read()).items[0].reactions).toHaveLength(1);
   const edit = { action: "edit", conversationId, seq: 1, version: 1, body: "Revised [one]" };

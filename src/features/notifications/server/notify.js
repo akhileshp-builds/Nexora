@@ -1,8 +1,10 @@
 import "server-only";
-import { Membership } from "../../workspaces/server/models/workspace.model.js";
+import { Workspace, Membership } from "../../workspaces/server/models/workspace.model.js";
 import { Notification, NotificationPreference } from "./notification.model.js";
 import { enqueue } from "../../realtime/server/outbox.service.js";
 export async function notify(session, workspaceId, recipients, event) {
+  if (await Workspace.exists({ _id: workspaceId, "policy.disabled": event.type }).session(session))
+    return;
   const ids = [...new Set(recipients.filter(Boolean).map(String))];
   const members = await Membership.find({
     workspaceId,

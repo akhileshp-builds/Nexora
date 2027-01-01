@@ -1,4 +1,5 @@
 "use client";
+import { useSettings } from "@/features/settings/components/Preferences";
 import Timeline from "@/features/planning/components/Timeline";
 import Sprints from "@/features/planning/components/Sprints";
 import { useState } from "react";
@@ -36,7 +37,9 @@ function Select({ label, name, options, value }) {
     </label>
   );
 }
-function ProjectFields({ project = {}, folders = [], people }) {
+function ProjectFields({ project, folders = [], people }) {
+  const { defaults } = useSettings();
+  project = project ?? defaults ?? {};
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <label>

@@ -1,4 +1,5 @@
 "use client";
+import { Timestamp } from "@/features/settings/components/Preferences";
 import { useState, useEffect, createContext, useContext, useCallback } from "react";
 import { Star } from "lucide-react";
 import Link from "next/link";
@@ -230,7 +231,7 @@ export function Discovery({ view, projectId }) {
                 {row.summary && <p className="whitespace-pre-wrap break-words">{row.summary}</p>}
                 <time className="text-xs text-muted-foreground" dateTime={row.at}>
                   {view === "recents" ? "Last opened " : view === "starred" ? "Starred " : ""}
-                  {new Date(row.at).toLocaleString()}
+                  {<Timestamp value={row.at} />}
                 </time>
               </div>
               {!event && <Favorite {...item} />}

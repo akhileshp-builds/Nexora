@@ -1,0 +1,24 @@
+# Settings and account management
+
+Open Settings from the workspace navigation or profile menu. Profile data and chat privacy follow the account. Notification preferences use the existing workspace-specific inbox service. Workspace administrators can reach the existing role, invitation, suspension, restoration and security audit tools from Settings. Delegated team tools retain their own permission checks.
+
+## HTTP and storage
+
+- GET `/api/v1/settings` validates the Auth.js session and returns the caller's profile, verified email, active session summaries and open timers in active memberships. Optional `workspaceId` requires active membership and adds the workspace brand and project defaults. Only authorized administrators receive the policy editor data. Responses are marked no-store.
+- POST to the same endpoint requires the application origin and `x-nexora: 1`. See `src/features/settings/schemas/settings.schema.js` for the strict action contracts. The actor and current session come exclusively from the authenticated cookie. Personal edits use User.settingsVersion, including support for older accounts without that field. Header and panel shortcuts write only the changed preference. Workspace updates compare Workspace.revision and insert an AuditLog event in the same transaction. Stale writes return 409.
+- User stores designation, department, image and preferences. Workspace stores logo and policy. The browser crops selected images to squares. Sharp 0.35.6 (Apache-2.0) decodes bounded JPEG/WebP submissions and re-encodes 160px WebP thumbnails without source metadata. No external image URLs or public file bucket.
+- Email changes require the current password and an eight-digit Resend code sent to the new address. Store pendingEmail, emailDigest and emailExpiry separately from recovery tokens. Codes expire after ten minutes, are tied to the initiating session and are replaced on resend. The unique normalized email index arbitrates races. Password and email confirmation revoke all sessions and invalidate recovery and pending email state. Each credential action allows five attempts per account per fifteen-minute window.
+- Session summaries use opaque double-hashed identifiers. Sign-out checks open work, including paused sessions. Explicit checkout uses the existing versioned time command with a summary and request ID. Cancel leaves the session untouched. Signing out without checkout preserves tracking. After server revocation the client stops the real-time connection, signals other tabs, attempts to unsubscribe local push, clears the Auth.js cookie and unloads the protected page.
+- Settings refresh on page show, focus and every 30 seconds. Remote revocation is checked by protected requests. Previously issued Ably capabilities can remain valid until expiry (up to 120 seconds). Hiding presence also suppresses typing and last seen. Private read positions still drive unread counts. Hiding receipts masks peer and group read positions. Re-enabling makes the current position visible.
+
+## Phase 17 assumptions and limits
+
+- Workspace policies require an active owner or admin with rename, edit and invite grants. Member activation means restoring a workspace membership. Global account status remains under existing account controls.
+- Default projects are private with normal priority. Explicit selections take precedence. Invitation lifetime applies to newly issued and resent invitations (1–30 days, default 7). Working-time configuration controls elapsed hours before the open-session reminder (1–48, default 12), including paused sessions. It never checks anyone out automatically. The existing notification worker must run.
+- Workspace suppression takes precedence over personal opt-ins for new events. Company news and permission updates cannot be suppressed by workspace policy. Existing messages and notifications are preserved.
+- Retention is limited to Recents (1–3650 days, editor default 365). A saved policy hides expired entries and prunes them on subsequent library writes. Existing count limits still apply. No automated deletion of business, chat or audit records pending approval of the broader retention policy.
+- Timezone defaults to the browser until configured. Timesheet day boundaries use calendar arithmetic across DST. Schedule-only dates keep their original civil dates. Calendar, reports, timesheets, announcement inputs and timestamp displays use the preferred zone. Reports allow explicit zone overrides.
+
+## Verification
+
+Use disposable replica sets for the settings and chat integration suites. The browser regression exercises saved theme and notification choices, profile persistence, admin policy updates, paused sign-out cancellation, checkout on logout and revoked-cookie rejection. Resend is mocked in integration tests. Live email delivery, push subscription behavior and Ably access expiry require provider testing.

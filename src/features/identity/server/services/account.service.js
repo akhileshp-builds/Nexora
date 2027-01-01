@@ -9,7 +9,7 @@ import { sendLink } from "../../../../server/integrations/mail.js";
 const minute = 60000;
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
-const protect = (password) =>
+export const protect = (password) =>
   argon2.hash(password, { type: argon2.argon2id, memoryCost: 65536, timeCost: 3, parallelism: 1 });
 let dummy;
 export async function limit(key, max, minutes = 15) {
@@ -31,7 +31,14 @@ function issue(purpose) {
     fields: { purpose, digest: hash(token), expiresAt: new Date(Date.now() + minutes * minute) },
   };
 }
-const consume = { purpose: 1, digest: 1, expiresAt: 1 };
+const consume = {
+  pendingEmail: 1,
+  emailDigest: 1,
+  emailExpiry: 1,
+  purpose: 1,
+  digest: 1,
+  expiresAt: 1,
+};
 export async function invite(address, owner) {
   const emailKey = email.parse(address);
   await ensureIndexes();
@@ -132,7 +139,7 @@ export async function login(input) {
   const sid = secret();
   const expiresAt = new Date(Date.now() + minute * 60 * (input.remember === "true" ? 24 * 30 : 12));
   const result = await User.updateOne(
-    { _id: user._id, status: "active", passwordHash: user.passwordHash },
+    { _id: user._id, emailKey: user.emailKey, status: "active", passwordHash: user.passwordHash },
     {
       $push: {
         sessions: {

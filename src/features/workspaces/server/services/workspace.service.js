@@ -229,7 +229,11 @@ async function issue(workspaceId, actor, input, session) {
         role: input.role,
         permissions: input.permissions,
         digest: createHash("sha256").update(token).digest("hex"),
-        expiresAt: new Date(Date.now() + 7 * 86400000),
+        expiresAt: new Date(
+          Date.now() +
+            ((await Workspace.findById(workspaceId).session(session)).policy?.inviteDays ?? 7) *
+              86400000,
+        ),
       },
     ],
     { session },

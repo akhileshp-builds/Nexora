@@ -1,4 +1,5 @@
 "use client";
+import { useZone } from "@/features/settings/components/Preferences";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
@@ -16,14 +17,15 @@ function destination(e) {
   );
 }
 export default function Calendar({ workspaceId }) {
+  const zone = useZone();
   const [anchor, set] = useState(null),
     [mode, select] = useState("month"),
     [result, show] = useState(null),
     [attempt, retry] = useState(0);
   useEffect(() => {
-    const timer = setTimeout(() => set(DateTime.local().startOf("day")), 0);
+    const timer = setTimeout(() => set(DateTime.now().setZone(zone).startOf("day")), 0);
     return () => clearTimeout(timer);
-  }, []);
+  }, [zone]);
   const first = anchor?.startOf(mode),
     last = anchor?.endOf(mode);
   const query = anchor
@@ -56,7 +58,7 @@ export default function Calendar({ workspaceId }) {
   const days = [];
   for (let date = first; date <= last; date = date.plus({ days: 1 })) days.push(date);
   const move = (step) => set(first.plus({ [mode]: step }));
-  const today = DateTime.local().toISODate();
+  const today = DateTime.now().setZone(zone).toISODate();
   const ready = result?.query === query;
   return (
     <section className="space-y-4">
@@ -87,7 +89,10 @@ export default function Calendar({ workspaceId }) {
               ? first.toFormat("d LLL") + " – " + last.toFormat("d LLL yyyy")
               : anchor.toFormat(mode === "day" ? "ccc, d LLL yyyy" : "LLLL yyyy")}
           </h2>
-          <Button variant="outline" onClick={() => set(DateTime.local().startOf("day"))}>
+          <Button
+            variant="outline"
+            onClick={() => set(DateTime.now().setZone(zone).startOf("day"))}
+          >
             Today
           </Button>
           <Button variant="outline" aria-label="Previous period" onClick={() => move(-1)}>

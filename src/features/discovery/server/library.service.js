@@ -1,12 +1,17 @@
 import "server-only";
 import mongoose from "mongoose";
-import { prepare } from "../../workspaces/server/models/workspace.model.js";
+import { Workspace, prepare } from "../../workspaces/server/models/workspace.model.js";
 import { ApiError } from "../../../server/http/errors.js";
 import { Library } from "./library.model.js";
 import { catalog, resolve } from "./catalog.repository.js";
 import { keyOf } from "../targets.js";
 import { search } from "./search.service.js";
 import { activity } from "./activity.service.js";
+async function retained(workspaceId, session, list = []) {
+  const days = (await Workspace.findById(workspaceId).select("policy").session(session))?.policy
+    ?.recentDays;
+  return days ? list.filter((item) => Date.now() - item.at < days * 86400000) : list;
+}
 export async function discovery(workspaceId, userId, query) {
   await prepare();
   return mongoose.connection.transaction(
@@ -19,7 +24,9 @@ export async function discovery(workspaceId, userId, query) {
         limit: library?.limit ?? 30,
         items: await resolve(
           ctx,
-          (query.view === "starred" ? library?.stars : library?.recent) ?? [],
+          (query.view === "starred"
+            ? library?.stars
+            : await retained(workspaceId, session, library?.recent)) ?? [],
         ),
       };
     },
@@ -45,7 +52,10 @@ export async function personalize(workspaceId, userId, c) {
         if (field === "stars" && list.length > 500) throw new ApiError("TOO_LARGE");
         library[field] = list;
       }
-      library.recent = library.recent.slice(0, library.limit);
+      library.recent = (await retained(workspaceId, session, library.recent)).slice(
+        0,
+        library.limit,
+      );
       await library.save({ session });
       return { limit: library.limit };
     });

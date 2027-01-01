@@ -1,4 +1,5 @@
 "use client";
+import { Timestamp } from "@/features/settings/components/Preferences";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { RoomDialog, Avatar, TextLinks, Convert, uploadFile } from "./Rooms";
 import { ArrowLeft, Send } from "lucide-react";
@@ -183,13 +184,17 @@ export default function Thread({ row, back }) {
         <div className="mr-auto min-w-0">
           <h2 className="font-semibold wrap-anywhere">{row.name}</h2>
           <p className="text-xs text-muted-foreground">
-            {row.kind
-              ? row.description || row.kind + " channel"
-              : row.typing
-                ? "Typing…"
-                : row.status === "offline" && row.lastSeen
-                  ? "Last seen " + new Date(row.lastSeen).toLocaleString()
-                  : row.status}
+            {row.kind ? (
+              row.description || row.kind + " channel"
+            ) : row.typing ? (
+              "Typing…"
+            ) : row.status === "offline" && row.lastSeen ? (
+              <>
+                Last seen <Timestamp value={row.lastSeen} />
+              </>
+            ) : (
+              row.status
+            )}
           </p>
         </div>
         {row.kind && <RoomDialog room={row} />}
@@ -298,7 +303,7 @@ export default function Thread({ row, back }) {
                       {m.file.name} · {m.file.status === "blocked" ? "Blocked" : "Awaiting scan"}
                     </span>
                   ))}
-                <time>{new Date(m.createdAt).toLocaleString()}</time>
+                <time>{<Timestamp value={m.createdAt} />}</time>
                 {m.editedAt && "Edited"}
                 {row.kind ? (
                   <details>

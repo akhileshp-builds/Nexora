@@ -201,7 +201,10 @@ try {
     await page.getByRole("button", { name: mode, exact: true }).click();
     await page.getByRole("link", { name: /Persist movement/ }).waitFor({ timeout: 10000 });
   }
-  await page.getByRole("link", { name: "Time Tracking", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Workspace navigation" })
+    .getByRole("link", { name: "Time Tracking", exact: true })
+    .click();
   const button = (name) => page.getByRole("button", { name, exact: true });
   const work = page.getByLabel("Work project");
   await work.selectOption({ label: "Launch test" }, { timeout: 10000 });
@@ -236,6 +239,9 @@ try {
   await peer.close();
   await page.reload();
   await button("Resume").waitFor({ timeout: 10000 });
+  await button("Sign Out").click();
+  await page.getByText(/Signing out does not complete/).waitFor();
+  await button("Cancel").click();
   await button("Checkout").click();
   await button("Cancel").click();
   await button("Resume").click();
@@ -386,10 +392,55 @@ try {
   await page.getByLabel("Workspace name").fill("Example team");
   await page.getByRole("button", { name: "Save name" }).click();
   await page.getByRole("heading", { name: "Example team" }).waitFor({ timeout: 10000 });
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Designation").fill("Architect");
+  await page.locator('select[name="theme"]').selectOption("dark");
+  await page.getByLabel("Share read receipts").uncheck();
+  await button("Save profile").click();
+  await page.getByText("Saved", { exact: true }).waitFor();
+  await page.getByText("Notification preferences", { exact: true }).click();
+  await page.getByLabel("Disable contact").check();
+  const savedPreference = page.waitForResponse(
+    (r) => r.url().endsWith("/notifications") && r.request().method() === "POST",
+  );
+  await button("Save preferences").click();
+  assert.equal((await savedPreference).status(), 200);
+  await page.reload();
+  await page.getByLabel("Designation").waitFor();
+  assert.equal(await page.getByLabel("Designation").inputValue(), "Architect");
+  assert.equal(await page.getByLabel("Share read receipts").isChecked(), false);
+  await page.locator("html[data-theme=dark]").waitFor();
+  await page.getByText("Notification preferences", { exact: true }).click();
+  await page.locator('input[value="contact"]:checked').waitFor();
+  await page.getByLabel("New invitation validity").fill("4");
+  const updatePolicy = page.waitForResponse(
+    (r) => r.url().endsWith("/settings") && r.request().method() === "POST",
+  );
+  await button("Save workspace settings").click();
+  assert.equal((await updatePolicy).status(), 200);
+  await page.reload();
+  await page.getByLabel("New invitation validity").waitFor();
+  assert.equal(await page.getByLabel("New invitation validity").inputValue(), "4");
+  await page
+    .getByRole("navigation", { name: "Workspace navigation" })
+    .getByRole("link", { name: "Time Tracking", exact: true })
+    .click();
+  await work.selectOption({ label: "Launch test" });
+  await button("Check in").click();
+  await button("Pause").waitFor();
   await page.getByRole("link", { name: "Workspaces", exact: true }).click();
   const cookies = await page.context().cookies();
   assert.ok(cookies.some((c) => c.name.endsWith("session-token") && c.httpOnly));
   await page.getByText("Sign out from all devices").click();
+  await page.getByLabel("Work summary").fill("Finished verification");
+  await button("Check out and continue signing out").click();
+  await page.waitForURL(origin + "/login");
+  assert.equal(
+    await mongoose.connection
+      .collection("worksessions")
+      .countDocuments({ summary: "Finished verification", open: false, state: "Completed" }),
+    1,
+  );
   await page.waitForURL(origin + "/login");
   await page.context().addCookies(cookies);
   await page.goto(origin + "/workspace");

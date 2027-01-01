@@ -1,4 +1,5 @@
 import "server-only";
+import { User } from "../../identity/server/models/user.model.js";
 import { prepare } from "../../workspaces/server/models/workspace.model.js";
 import { membership, visibleProjects } from "../../projects/server/project.service.js";
 import { ConversationGrant } from "./outbox.model.js";
@@ -13,6 +14,8 @@ export async function tokenParams(workspaceId, userId) {
     generation: actor.generation,
     active: true,
   });
+  const visible =
+    (await User.findById(userId).select("preferences"))?.preferences?.presence !== false;
   const capability = {};
   function allow(kind, id) {
     capability[channelName({ workspaceId, kind, id: String(id) })] = ["subscribe"];
@@ -22,7 +25,7 @@ export async function tokenParams(workspaceId, userId) {
   for (const p of projects) allow("project", p._id);
   for (const grant of conversations) {
     allow("conversation", grant.conversationId);
-    if (grant.presenceId)
+    if (visible && grant.presenceId)
       capability["nexora:v1:" + workspaceId + ":presence:" + grant.presenceId] = [
         "presence",
         "subscribe",

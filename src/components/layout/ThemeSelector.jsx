@@ -10,7 +10,7 @@ import {
   DropdownRadioItem,
 } from "@/components/ui/Dropdown";
 const subscribe = () => () => {};
-export default function ThemeSelector() {
+export default function ThemeSelector({ onChange } = {}) {
   const mounted = useSyncExternalStore(
     subscribe,
     () => true,
@@ -27,7 +27,13 @@ export default function ThemeSelector() {
         <Icon size={18} />
       </DropdownTrigger>
       <DropdownContent>
-        <DropdownRadioGroup value={mounted ? theme : "system"} onValueChange={setTheme}>
+        <DropdownRadioGroup
+          value={mounted ? theme : "system"}
+          onValueChange={(theme) => {
+            setTheme(theme);
+            onChange?.(theme);
+          }}
+        >
           <DropdownRadioItem value="light">Light</DropdownRadioItem>
           <DropdownRadioItem value="dark">Dark</DropdownRadioItem>
           <DropdownRadioItem value="system">System</DropdownRadioItem>

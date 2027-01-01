@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 export function duration(intervals, now, start = -Infinity, end = Infinity) {
   return intervals.reduce(
     (total, i) =>
@@ -9,14 +10,26 @@ export function duration(intervals, now, start = -Infinity, end = Infinity) {
     0,
   );
 }
-export function localDate(date) {
+export function localDate(date, zone) {
+  if (zone) return DateTime.fromJSDate(date, { zone }).toISODate();
   return [
     date.getFullYear(),
     String(date.getMonth() + 1).padStart(2, "0"),
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
-export function bounds(day, mode) {
+export function bounds(day, mode, zone) {
+  if (zone) {
+    const unit = { Daily: "day", Weekly: "week", Monthly: "month" }[mode];
+    const first = DateTime.fromISO(day, { zone }).startOf(unit);
+    return {
+      start: first.toUTC().toISO(),
+      end: first
+        .plus({ [unit]: 1 })
+        .toUTC()
+        .toISO(),
+    };
+  }
   const start = new Date(day + "T00:00:00");
   if (mode === "Weekly") start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
   if (mode === "Monthly") start.setDate(1);

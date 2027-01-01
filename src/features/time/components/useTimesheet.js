@@ -1,8 +1,10 @@
 "use client";
+import { useZone } from "@/features/settings/components/Preferences";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRecovery } from "@/features/realtime/client/RealtimeProvider";
 import { bounds, localDate } from "../duration";
 export function useTimesheet(workspaceId, day = "", mode = "Daily", employee = "") {
+  const zone = useZone();
   const url = "/api/v1/workspaces/" + workspaceId + "/time";
   const [snapshot, setSnapshot] = useState(null),
     [now, tick] = useState(0);
@@ -14,7 +16,7 @@ export function useTimesheet(workspaceId, day = "", mode = "Daily", employee = "
   const load = useCallback(async () => {
     const n = ++seq.current;
     try {
-      const range = bounds(day || localDate(new Date()), mode);
+      const range = bounds(day || localDate(new Date(), zone), mode, zone);
       const params = new URLSearchParams({ ...range, ...(employee ? { userId: employee } : {}) });
       const response = await fetch(url + "?" + params, { cache: "no-store" });
       const result = await response.json();
@@ -33,7 +35,7 @@ export function useTimesheet(workspaceId, day = "", mode = "Daily", employee = "
     } catch {
       if (n === seq.current) report("Connection interrupted. Reconnecting…");
     }
-  }, [day, mode, employee, url]);
+  }, [day, mode, employee, url, zone]);
   useRecovery(load);
 
   useEffect(() => {

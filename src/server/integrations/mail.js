@@ -1,6 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 const messages = {
+  change: ["Confirm your Nexora email"],
   workspace: [
     "Join a Nexora workspace. Sign up here or log in and accept under Workspaces.",
     "signup",
@@ -18,14 +19,18 @@ export async function sendLink(to, purpose, token) {
     to,
     subject,
     text:
-      subject +
-      "\n" +
-      APP_ORIGIN +
-      "/" +
-      path +
-      "#" +
-      token +
-      "\nUse this link once. Ignore this email if unexpected.",
+      purpose === "change"
+        ? "Your Nexora email confirmation code is " +
+          token +
+          ". It expires in ten minutes. Ignore unexpected requests."
+        : subject +
+          "\n" +
+          APP_ORIGIN +
+          "/" +
+          path +
+          "#" +
+          token +
+          "\nUse this link once. Ignore this email if unexpected.",
   });
   if (error) throw new Error("Email unavailable");
 }

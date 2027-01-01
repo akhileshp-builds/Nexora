@@ -13,8 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { duration, elapsed, localDate } from "../duration";
 import { useTimesheet } from "./useTimesheet";
 const field = "rounded-lg border bg-card p-2.5 text-sm min-w-0";
-const stamp = (value) => new Date(value).toLocaleString();
-const span = (i) => stamp(i.start) + " – " + (i.end ? stamp(i.end) : "Running");
+import { useSettings } from "@/features/settings/components/Preferences";
+import { DateTime } from "luxon";
 function total(snapshot, now) {
   return snapshot.rows.reduce(
     (sum, r) =>
@@ -28,6 +28,14 @@ export function HoursToday({ workspaceId }) {
   return snapshot ? (total(snapshot, now) / 3600000).toFixed(2) + " h" : "—";
 }
 export default function TimeTracking({ workspaceId, projects, tasks, team, admin, userId }) {
+  const p = useSettings().profile?.preferences;
+  const zone = p?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const stamp = (value, dateOnly = false) =>
+    DateTime.fromJSDate(new Date(value), { zone }).toFormat(
+      (p?.dateFormat || "yyyy-MM-dd") +
+        (dateOnly ? "" : p?.timeFormat === "12" ? " hh:mm a" : " HH:mm"),
+    );
+  const span = (i) => stamp(i.start) + " – " + (i.end ? stamp(i.end) : "Running");
   const [day, setDay] = useState(""),
     [mode, setMode] = useState("Daily"),
     [employee, setEmployee] = useState("");
@@ -61,7 +69,8 @@ export default function TimeTracking({ workspaceId, projects, tasks, team, admin
     if (checkout && !data.summary.trim()) return report("Describe the work before checking out.");
     if (!checkout) {
       if (!data.reason.trim()) return report("Enter a reason.");
-      for (const key of ["start", "end"]) data[key] = new Date(data[key]).toISOString();
+      for (const key of ["start", "end"])
+        data[key] = DateTime.fromISO(data[key], { zone }).toUTC().toISO();
     }
     if (
       await send(
@@ -74,16 +83,13 @@ export default function TimeTracking({ workspaceId, projects, tasks, team, admin
       show(null);
   }
   const timeInput = (value) => {
-    const date = new Date(value);
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
+    return DateTime.fromISO(value, { zone }).toFormat("yyyy-MM-dd\u0027T\u0027HH:mm:ss.SSS");
   };
   return (
     <section className="min-w-0 space-y-5 text-sm">
       <div>
         <h1 className="text-2xl font-semibold">Time Tracking</h1>
-        <p className="text-muted-foreground">
-          Project work · {Intl.DateTimeFormat().resolvedOptions().timeZone}
-        </p>
+        <p className="text-muted-foreground">Project work · {zone}</p>
       </div>
       {!modal && alert}
       <Card className="grid gap-4 p-5">
@@ -233,7 +239,7 @@ export default function TimeTracking({ workspaceId, projects, tasks, team, admin
             type="date"
             className={field}
             aria-label="Timesheet date"
-            value={day || localDate(new Date(now))}
+            value={day || localDate(new Date(now), zone)}
             onChange={(e) => setDay(e.target.value)}
           />
           {admin && (
@@ -255,8 +261,7 @@ export default function TimeTracking({ workspaceId, projects, tasks, team, admin
           )}
         </div>
         <p className="text-muted-foreground">
-          {new Date(range.start).toLocaleDateString()} –{" "}
-          {new Date(Date.parse(range.end) - 1).toLocaleDateString()}
+          {stamp(range.start, true)} – {stamp(Date.parse(range.end) - 1, true)}
         </p>
         {!rows.length && <p>No active intervals in this period.</p>}
         {rows.map((r) => (

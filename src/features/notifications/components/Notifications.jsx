@@ -1,4 +1,6 @@
 "use client";
+import { DateTime } from "luxon";
+import { Timestamp, useZone } from "@/features/settings/components/Preferences";
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -92,7 +94,8 @@ export function NotificationProvider({ children }) {
   );
 }
 export default function Notifications({ full = false, close }) {
-  const { data, error, post, setError } = useContext(InboxContext);
+  const { data, error, post } = useContext(InboxContext);
+  const zone = useZone();
   const [filter, setFilter] = useState("All");
   const rows = data?.items || [];
   const unread = rows.filter((n) => !n.readAt).length;
@@ -142,7 +145,7 @@ export default function Notifications({ full = false, close }) {
               )}
             </div>
             <time className="text-xs text-muted-foreground">
-              {new Date(n.createdAt).toLocaleString()}
+              {<Timestamp value={n.createdAt} />}
             </time>
             {(n.projectId || n.conversationId || n.announcementId || n.type === "time") && (
               <Link
@@ -176,73 +179,7 @@ export default function Notifications({ full = false, close }) {
         </Link>
       ) : (
         <>
-          <details>
-            <summary>Notification preferences</summary>
-            <form
-              key={JSON.stringify(data?.preferences)}
-              className="grid gap-2 p-3"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                let browser = f.has("browser");
-                if (browser)
-                  browser =
-                    typeof Notification !== "undefined" &&
-                    (await Notification.requestPermission()) === "granted";
-                let subscription = null;
-                if (browser && data?.pushKey) {
-                  try {
-                    await navigator.serviceWorker.register("/notifications-sw.js");
-                    const registration = await navigator.serviceWorker.ready;
-                    subscription = await registration.pushManager.subscribe({
-                      userVisibleOnly: true,
-                      applicationServerKey: data.pushKey,
-                    });
-                  } catch {
-                    return setError("Unable to register browser push on this device.");
-                  }
-                }
-                post({
-                  subscription,
-                  action: "preferences",
-                  sound: f.has("sound"),
-                  browser,
-                  disabled: f.getAll("disabled"),
-                });
-              }}
-            >
-              <label>
-                <input name="sound" type="checkbox" defaultChecked={data?.preferences?.sound} />{" "}
-                Sounds
-              </label>
-              <label>
-                <input name="browser" type="checkbox" defaultChecked={data?.preferences?.browser} />{" "}
-                Browser alerts
-              </label>
-              {[
-                "message",
-                "mention",
-                "contact",
-                "task",
-                "deadline",
-                "project",
-                "permission",
-                "member",
-                "time",
-              ].map((t) => (
-                <label key={t}>
-                  <input
-                    type="checkbox"
-                    name="disabled"
-                    value={t}
-                    defaultChecked={data?.preferences?.disabled.includes(t)}
-                  />{" "}
-                  Disable {t}
-                </label>
-              ))}
-              <Button type="submit">Save preferences</Button>
-            </form>
-          </details>
+          <NotificationPreferences />
           {data?.admin && (
             <details>
               <summary>Compose announcement</summary>
@@ -260,9 +197,11 @@ export default function Notifications({ full = false, close }) {
                     attachments: f.get("attachments").split("\n").filter(Boolean),
                     pinned: f.has("pinned"),
                     publishAt: f.get("publish")
-                      ? new Date(f.get("publish")).toISOString()
+                      ? DateTime.fromISO(f.get("publish"), { zone }).toUTC().toISO()
                       : new Date().toISOString(),
-                    expiresAt: f.get("expiry") ? new Date(f.get("expiry")).toISOString() : null,
+                    expiresAt: f.get("expiry")
+                      ? DateTime.fromISO(f.get("expiry"), { zone }).toUTC().toISO()
+                      : null,
                   });
                 }}
               >
@@ -303,11 +242,11 @@ export default function Notifications({ full = false, close }) {
                   <input name="pinned" type="checkbox" /> Pin announcement
                 </label>
                 <label>
-                  Publish at (optional)
+                  Publish at (optional) {zone}
                   <input name="publish" type="datetime-local" className={field} />
                 </label>
                 <label>
-                  Expires at
+                  Expires at {zone}
                   <input name="expiry" type="datetime-local" className={field} />
                 </label>
                 <Button type="submit">Publish or schedule</Button>
@@ -323,8 +262,7 @@ export default function Notifications({ full = false, close }) {
               </strong>
               <p className="whitespace-pre-wrap break-words">{n.message}</p>
               <p>
-                {n.publishedAt ? "Published" : "Scheduled"} ·{" "}
-                {new Date(n.publishAt).toLocaleString()}
+                {n.publishedAt ? "Published" : "Scheduled"} · {<Timestamp value={n.publishAt} />}
               </p>
               {n.attachments.map((a) => (
                 <a
@@ -355,5 +293,80 @@ export default function Notifications({ full = false, close }) {
         </>
       )}
     </section>
+  );
+}
+
+export function NotificationPreferences() {
+  const { data, post, setError, error } = useContext(InboxContext);
+  return (
+    <>
+      {error && <p role="alert">{error}</p>}
+      <details>
+        <summary>Notification preferences</summary>
+        <form
+          key={JSON.stringify(data?.preferences)}
+          className="grid gap-2 p-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            let browser = f.has("browser");
+            if (browser)
+              browser =
+                typeof Notification !== "undefined" &&
+                (await Notification.requestPermission()) === "granted";
+            let subscription = null;
+            if (browser && data?.pushKey) {
+              try {
+                await navigator.serviceWorker.register("/notifications-sw.js");
+                const registration = await navigator.serviceWorker.ready;
+                subscription = await registration.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: data.pushKey,
+                });
+              } catch {
+                return setError("Unable to register browser push on this device.");
+              }
+            }
+            post({
+              subscription,
+              action: "preferences",
+              sound: f.has("sound"),
+              browser,
+              disabled: f.getAll("disabled"),
+            });
+          }}
+        >
+          <label>
+            <input name="sound" type="checkbox" defaultChecked={data?.preferences?.sound} /> Sounds
+          </label>
+          <label>
+            <input name="browser" type="checkbox" defaultChecked={data?.preferences?.browser} />{" "}
+            Browser alerts
+          </label>
+          {[
+            "message",
+            "mention",
+            "contact",
+            "task",
+            "deadline",
+            "project",
+            "permission",
+            "member",
+            "time",
+          ].map((t) => (
+            <label key={t}>
+              <input
+                type="checkbox"
+                name="disabled"
+                value={t}
+                defaultChecked={data?.preferences?.disabled.includes(t)}
+              />{" "}
+              Disable {t}
+            </label>
+          ))}
+          <Button type="submit">Save preferences</Button>
+        </form>
+      </details>
+    </>
   );
 }

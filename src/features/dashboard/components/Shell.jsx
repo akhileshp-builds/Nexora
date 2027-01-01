@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
+import Image from "next/image";
+import { useExit } from "@/features/identity/components/AccountActions";
+import { useSettings } from "@/features/settings/components/Preferences";
 import {
   MessageCircle,
   LayoutDashboard,
@@ -82,9 +84,22 @@ function usePreference(key, fallback) {
   ];
 }
 export default function Shell({ name, actor, space, view, views, children }) {
+  const { run, dialog } = useExit();
+  const { profile, brand, appearance } = useSettings();
+  name = profile?.displayName ?? name;
   const key = "nexora:" + actor.userId + ":" + space._id;
-  const [left, setLeft] = usePreference(key + ":navigation", "expanded");
-  const [right, setRight] = usePreference(key + ":inbox", "open");
+  const [localLeft, saveLeft] = usePreference(key + ":navigation", "expanded");
+  const [localRight, saveRight] = usePreference(key + ":inbox", "open");
+  const left = profile?.preferences.navigation ?? localLeft,
+    right = profile?.preferences.inbox ?? localRight;
+  function setLeft(navigation) {
+    saveLeft(navigation);
+    void appearance({ navigation });
+  }
+  function setRight(inbox) {
+    saveRight(inbox);
+    void appearance({ inbox });
+  }
   const [tab, setTab] = usePreference(key + ":tab", "Notifications");
   const [modal, setModal] = useState("");
   const opener = useRef(null);
@@ -120,14 +135,18 @@ export default function Shell({ name, actor, space, view, views, children }) {
         </div>
         <Link
           href="/workspace"
-          title={space.name}
+          title={brand?.name ?? space.name}
           aria-label="Workspaces"
           className={cn(row, "mb-3 border-y py-3")}
         >
-          <Building2 className="shrink-0 text-primary" size={19} />
+          {brand?.logo ? (
+            <Image alt="" src={brand.logo} width={24} height={24} className="rounded-md" />
+          ) : (
+            <Building2 className="shrink-0 text-primary" size={19} />
+          )}
           {!small && (
             <span className="min-w-0 flex-1 truncate">
-              {space.name}
+              {brand?.name ?? space.name}
               <span className="block text-xs font-normal text-muted-foreground">Workspace</span>
             </span>
           )}
@@ -155,12 +174,7 @@ export default function Shell({ name, actor, space, view, views, children }) {
             </Link>
           );
         })}
-        <button
-          className={row}
-          aria-label="Sign Out"
-          title="Sign Out"
-          onClick={() => signOut({ callbackUrl: "/login" })}
-        >
+        <button className={row} aria-label="Sign Out" title="Sign Out" onClick={() => run(false)}>
           <LogOut size={18} />
           {!small && "Sign Out"}
         </button>
@@ -227,14 +241,24 @@ export default function Shell({ name, actor, space, view, views, children }) {
           >
             <Bell size={19} />
           </button>
-          <ThemeSelector />
+          <ThemeSelector onChange={(theme) => appearance({ theme })} />
           <Dropdown>
             <DropdownTrigger
               aria-label="User profile"
               className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-1 hover:bg-muted"
             >
               <span className="grid size-9 place-content-center rounded-full bg-accent font-semibold text-primary">
-                {name.slice(0, 1).toUpperCase()}
+                {profile?.image ? (
+                  <Image
+                    className="rounded-full"
+                    src={profile.image}
+                    width={32}
+                    height={32}
+                    alt=""
+                  />
+                ) : (
+                  name.slice(0, 1).toUpperCase()
+                )}
               </span>
               <span className="hidden max-w-36 truncate text-left text-sm font-semibold lg:block">
                 {name}
@@ -254,9 +278,7 @@ export default function Shell({ name, actor, space, view, views, children }) {
               <DropdownItem asChild>
                 <Link href="/workspace">Switch workspace</Link>
               </DropdownItem>
-              <DropdownItem onSelect={() => signOut({ callbackUrl: "/login" })}>
-                Sign Out
-              </DropdownItem>
+              <DropdownItem onSelect={() => run(false)}>Sign Out</DropdownItem>
             </DropdownContent>
           </Dropdown>
           <button
@@ -282,6 +304,7 @@ export default function Shell({ name, actor, space, view, views, children }) {
           )}
         </div>
       </div>
+      {dialog}
       <Dialog
         open={!!modal}
         onOpenChange={(open) => {

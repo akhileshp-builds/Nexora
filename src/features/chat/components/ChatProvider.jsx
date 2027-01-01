@@ -1,4 +1,5 @@
 "use client";
+import { useSettings } from "@/features/settings/components/Preferences";
 import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BellOff, Pin } from "lucide-react";
@@ -101,15 +102,23 @@ export function ChatProvider({ workspaceId, userId, projects, children }) {
       return next;
     });
   });
+  const { profile } = useSettings();
+  const visible = profile && profile.preferences.presence !== false;
+  const showTyping = profile?.preferences.typing !== false;
   const pulse = useCallback(() => {
+    if (!visible) return;
     const data = local.current;
     bus?.dispatchEvent(
       new CustomEvent("announce", {
-        detail: { status: data.status, typing: data.channel || null },
+        detail: { status: data.status, typing: showTyping ? data.channel || null : null },
       }),
     );
-    void post({ action: "pulse", status: data.status, typing: data.typing }).catch(() => {});
-  }, [bus, post]);
+    void post({
+      action: "pulse",
+      status: data.status,
+      typing: showTyping ? data.typing : null,
+    }).catch(() => {});
+  }, [bus, post, visible, showTyping]);
   function typing(row, active) {
     if (row.kind) return;
     clearTimeout(timer.current);

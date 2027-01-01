@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 17 • Settings and account management
+
+- Added synchronized profiles, appearance, regional formatting, chat privacy and workspace notification preferences.
+- Added verified email changes, password replacement, active device revocation and timer-aware sign-out.
+- Added audited workspace policies and branding. See [Settings](SETTINGS.md) for permissions, defaults and retention limits.
+
 ## Phase 16 • Calendar, timeline and agile planning
 
 - Added scoped calendar views, Gantt timelines, review scheduling and reminders.

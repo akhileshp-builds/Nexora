@@ -1,4 +1,5 @@
 "use client";
+import { Timestamp } from "@/features/settings/components/Preferences";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserPlus, Users, Mail, ShieldCheck } from "lucide-react";
@@ -128,9 +129,13 @@ export default function Console({ data, initialQuery = "" }) {
             <div key={i._id} className="flex flex-wrap items-center gap-3 p-5">
               <span className="mr-auto break-all">
                 {i.emailKey} · {i.role} ·{" "}
-                {Date.parse(i.expiresAt) <= data.asOf
-                  ? "Expired"
-                  : "Expires " + i.expiresAt.slice(0, 10) + " UTC"}
+                {Date.parse(i.expiresAt) <= data.asOf ? (
+                  "Expired"
+                ) : (
+                  <>
+                    Expires <Timestamp value={i.expiresAt} />
+                  </>
+                )}
               </span>
               {canManage(actor, i) &&
                 ["resend", "cancel"].map((action) => (
@@ -153,7 +158,7 @@ export default function Console({ data, initialQuery = "" }) {
           <h2 className="p-5 font-semibold">Security audit</h2>
           {logs.map((log) => (
             <p className="break-words p-4 text-sm" key={log._id}>
-              {log.createdAt.slice(0, 19).replace("T", " ")} UTC ·{" "}
+              <Timestamp value={log.createdAt} /> ·{" "}
               {team.find((m) => m.userId === log.actorId)?.name ?? log.actorId} · {log.event}{" "}
               {log.role} · {team.find((m) => m._id === log.targetId)?.email ?? log.targetId}
             </p>

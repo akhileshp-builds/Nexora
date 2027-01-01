@@ -23,8 +23,8 @@ import { projectDetail, workspaceFolders } from "@/features/projects/server/proj
 import { canCreateProject } from "@/features/dashboard/navigation";
 import { availableViews, sections } from "@/features/dashboard/navigation";
 import { EmptyState } from "@/components/feedback/EmptyState";
-import AccountActions from "@/features/identity/components/AccountActions";
-import ThemeSelector from "@/components/layout/ThemeSelector";
+import Settings from "@/features/settings/components/Settings";
+import Preferences from "@/features/settings/components/Preferences";
 export const dynamic = "force-dynamic";
 export default async function WorkspacePage({ params, searchParams }) {
   const user = await sessionUser();
@@ -136,45 +136,38 @@ export default async function WorkspacePage({ params, searchParams }) {
         key={view + ":" + data.space.revision + ":" + q}
       />
     );
-  else if (view === "settings")
-    content = (
-      <section className="grid gap-5">
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <div className="flex items-center gap-4">
-          Appearance <ThemeSelector />
-        </div>
-        <AccountActions />
-      </section>
-    );
+  else if (view === "settings") content = <Settings workspaceId={workspaceId} />;
   else content = <EmptyState title={sections[view]} description="This feature is coming soon." />;
   return (
-    <RealtimeProvider
-      key={workspaceId + user.id}
-      workspaceId={workspaceId}
-      enabled={Boolean(process.env.ABLY_API_KEY)}
-    >
-      <ChatProvider
-        projects={data.projects
-          .filter((p) => !p.archivedAt)
-          .map(({ _id, name }) => ({ _id, name }))}
+    <Preferences key={workspaceId + user.id} workspaceId={workspaceId} userId={user.id}>
+      <RealtimeProvider
+        key={workspaceId + user.id}
         workspaceId={workspaceId}
-        userId={user.id}
+        enabled={Boolean(process.env.ABLY_API_KEY)}
       >
-        <NotificationProvider>
-          <LibraryProvider view={view} workspaceId={workspaceId}>
-            <Shell
-              key={workspaceId + user.id}
-              name={user.name}
-              actor={data.actor}
-              space={data.space}
-              views={views}
-              view={view}
-            >
-              {content}
-            </Shell>
-          </LibraryProvider>
-        </NotificationProvider>
-      </ChatProvider>
-    </RealtimeProvider>
+        <ChatProvider
+          projects={data.projects
+            .filter((p) => !p.archivedAt)
+            .map(({ _id, name }) => ({ _id, name }))}
+          workspaceId={workspaceId}
+          userId={user.id}
+        >
+          <NotificationProvider>
+            <LibraryProvider view={view} workspaceId={workspaceId}>
+              <Shell
+                key={workspaceId + user.id}
+                name={user.name}
+                actor={data.actor}
+                space={data.space}
+                views={views}
+                view={view}
+              >
+                {content}
+              </Shell>
+            </LibraryProvider>
+          </NotificationProvider>
+        </ChatProvider>
+      </RealtimeProvider>
+    </Preferences>
   );
 }

@@ -236,8 +236,11 @@ export async function scheduledNotifications(workspaceId) {
     });
   for await (const t of WorkSession.find({
     open: true,
-    checkInAt: { $lte: new Date(+now - 12 * 3600000) },
-  }).cursor())
+    checkInAt: { $lte: new Date(+now - 1 * 3600000) },
+  }).cursor()) {
+    const hours =
+      (await Workspace.findById(t.workspaceId).select("policy"))?.policy?.reminderHours ?? 12;
+    if (+now - t.checkInAt < hours * 3600000) continue;
     await mongoose.connection.transaction((session) =>
       notify(session, t.workspaceId, [t.userId], {
         eventKey: "checkout:" + t.id,
@@ -245,4 +248,5 @@ export async function scheduledNotifications(workspaceId) {
         title: "Work session still open",
       }),
     );
+  }
 }

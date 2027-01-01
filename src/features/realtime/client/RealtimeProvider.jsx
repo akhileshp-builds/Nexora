@@ -1,4 +1,5 @@
 "use client";
+import { useSettings } from "@/features/settings/components/Preferences";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { openStream } from "./stream";
@@ -25,6 +26,7 @@ export function useRecovery(listener) {
   useSubscription("recover", listener);
 }
 export default function RealtimeProvider({ workspaceId, enabled, children }) {
+  const visible = useSettings().profile?.preferences.presence !== false;
   const router = useRouter();
   const [bus] = useState(() => new EventTarget());
   const [state, status] = useState("disabled");
@@ -80,15 +82,20 @@ export default function RealtimeProvider({ workspaceId, enabled, children }) {
         recover();
       }
     });
-    window.addEventListener("online", recover);
-    window.addEventListener("pageshow", recover);
-    return () => {
+    function disconnect() {
       closed = true;
       stop?.();
       clearTimeout(refresh);
+    }
+    window.addEventListener("nexora-logout", disconnect);
+    window.addEventListener("online", recover);
+    window.addEventListener("pageshow", recover);
+    return () => {
+      window.removeEventListener("nexora-logout", disconnect);
+      disconnect();
       window.removeEventListener("online", recover);
       window.removeEventListener("pageshow", recover);
     };
-  }, [bus, workspaceId, enabled, router]);
+  }, [bus, workspaceId, enabled, router, visible]);
   return <Live.Provider value={{ bus, state }}>{children}</Live.Provider>;
 }

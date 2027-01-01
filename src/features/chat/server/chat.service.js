@@ -317,7 +317,10 @@ export async function chatWrite(workspaceId, userId, c) {
         me.delivered = Math.max(me.delivered, c.seq);
         if (c.read) me.read = Math.max(me.read, c.seq);
         await row.save({ session });
-        await notify(c.read ? "message.read" : "message.updated");
+        const visible =
+          (await User.findById(userId).select("preferences").session(session))?.preferences
+            ?.receipts !== false;
+        await notify(c.read && visible ? "message.read" : "message.updated");
       }
       return {};
     }
@@ -422,6 +425,15 @@ export async function history(workspaceId, userId, q) {
     .select("body seq version")
     .sort({ seq: -1 })
     .lean();
+  const hidden = new Set(
+    (
+      await User.distinct("_id", {
+        _id: { $in: row.people.map((p) => p.userId) },
+        "preferences.receipts": false,
+      })
+    ).map(String),
+  );
+  const receipt = (p) => (hidden.has(String(p.userId)) ? 0 : p.read);
   return {
     pinned,
     receipts: row.kind
@@ -429,7 +441,7 @@ export async function history(workspaceId, userId, q) {
           .filter((p) => String(p.userId) !== userId)
           .map((p) => ({
             userId: p.userId,
-            read: p.read,
+            read: receipt(p),
             delivered: p.delivered,
             baseline: p.baseline,
           }))
@@ -442,7 +454,7 @@ export async function history(workspaceId, userId, q) {
     before: more ? items[0].seq : null,
     peer: row.kind
       ? {}
-      : { read: other(row, userId).read, delivered: other(row, userId).delivered },
+      : { read: receipt(other(row, userId)), delivered: other(row, userId).delivered },
   };
 }
 
@@ -457,7 +469,7 @@ export async function contacts(workspaceId, userId) {
   const [members, users, pulses] = await Promise.all([
     Membership.find({ workspaceId, userId: { $in: ids }, status: "active" }).lean(),
     User.find({ _id: { $in: ids }, status: "active" })
-      .select("displayName")
+      .select("displayName preferences")
       .lean(),
     Pulse.find({ workspaceId, userId: { $in: ids } }).lean(),
   ]);
@@ -545,7 +557,9 @@ export async function contacts(workspaceId, userId) {
       });
       continue;
     }
-    const pulse = pulses.find((p) => String(p.userId) === id && p.generation === peer.generation);
+    const pulse =
+      user.preferences?.presence !== false &&
+      pulses.find((p) => String(p.userId) === id && p.generation === peer.generation);
     const latest = latestById.get(String(row._id));
     const unread = unreadById.get(String(row._id)) || 0;
     result.push({
@@ -560,8 +574,11 @@ export async function contacts(workspaceId, userId) {
       read: me.read,
       latest: latest ? publicMessage(latest) : null,
       status: pulse && Date.now() - pulse.lastSeen < 60000 ? pulse.status : "offline",
-      lastSeen: pulse?.lastSeen,
-      typingUntil: String(pulse?.typing) === String(row._id) ? pulse.typingUntil : null,
+      lastSeen: user.preferences?.lastSeen === false ? null : pulse?.lastSeen,
+      typingUntil:
+        user.preferences?.typing !== false && String(pulse?.typing) === String(row._id)
+          ? pulse.typingUntil
+          : null,
     });
   }
   return result;

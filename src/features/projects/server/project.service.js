@@ -77,14 +77,15 @@ export const record = (project, actor, event, session, transition) =>
     { session },
   );
 export async function createProject(workspaceId, actor, fields, session) {
+  const policy = (await Workspace.findById(workspaceId).session(session))?.policy;
   check(admin(actor));
   const {
     name,
     key = name.normalize("NFKC").toLowerCase(),
     description = "",
-    priority = "normal",
+    priority = policy?.priority ?? "normal",
     status = "active",
-    visibility = "private",
+    visibility = policy?.visibility ?? "private",
     startAt = null,
     dueAt = null,
     folderId = null,
