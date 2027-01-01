@@ -5,6 +5,7 @@ export const sections = {
   tasks: "Tasks",
   time: "Time Tracking",
   team: "Team",
+  notifications: "Notifications",
   messages: "Messages",
   resources: "Resources",
   reports: "Reports",

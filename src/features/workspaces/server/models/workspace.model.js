@@ -75,6 +75,11 @@ import {
   ConversationGrant,
 } from "../../../realtime/server/outbox.model.js";
 import { Direct, Message, Pulse, ChatFile } from "../../../chat/server/chat.model.js";
+import {
+  Notification,
+  Announcement,
+  NotificationPreference,
+} from "../../../notifications/server/notification.model.js";
 let setup;
 async function initialize() {
   await prepareProjectIndexes();
@@ -95,6 +100,9 @@ async function initialize() {
       ChatFile,
       Message,
       Pulse,
+      Notification,
+      Announcement,
+      NotificationPreference,
       Outbox,
       ChannelSequence,
       ConversationGrant,

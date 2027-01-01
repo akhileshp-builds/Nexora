@@ -95,6 +95,11 @@ it("protects owner, applies role changes and rejects stale edits", async () => {
   const edit = { ...target("edit", m), ...access("manager") };
   await expect(execute(a, member.id, edit)).rejects.toMatchObject({ code: "FORBIDDEN" });
   await execute(a, admin.id, edit);
+  const { listNotifications } =
+    await import("@/features/notifications/server/notification.service");
+  expect(
+    (await listNotifications(a, member.id)).items.filter((n) => n.type === "permission"),
+  ).toHaveLength(1);
   expect((await dashboard(a, member.id)).actor.role).toBe("manager");
   await expect(execute(a, admin.id, edit)).rejects.toMatchObject({ code: "CONFLICT" });
   await execute(a, admin.id, { action: "suspend", id: m.id, version: 2 });

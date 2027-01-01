@@ -1,3 +1,6 @@
+import Notifications, {
+  NotificationProvider,
+} from "@/features/notifications/components/Notifications";
 import { ChatProvider } from "@/features/chat/components/ChatProvider";
 import Messages from "@/features/chat/components/Messages";
 import RealtimeProvider from "@/features/realtime/client/RealtimeProvider";
@@ -33,7 +36,9 @@ export default async function WorkspacePage({ params, searchParams }) {
   if (!views.includes(view)) notFound();
   const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
   let content;
-  if (view === "messages") content = <Messages initial={typeof q === "string" ? q : ""} key={q} />;
+  if (view === "notifications") content = <Notifications full />;
+  else if (view === "messages")
+    content = <Messages initial={typeof q === "string" ? q : ""} key={q} />;
   else if (view === "time")
     content = (
       <TimeTracking
@@ -117,18 +122,20 @@ export default async function WorkspacePage({ params, searchParams }) {
         workspaceId={workspaceId}
         userId={user.id}
       >
-        <Shell
-          key={workspaceId + user.id}
-          name={user.name}
-          actor={data.actor}
-          space={data.space}
-          views={views}
-          view={view}
-          people={people}
-          projects={data.projects.filter((p) => !p.archivedAt)}
-        >
-          {content}
-        </Shell>
+        <NotificationProvider>
+          <Shell
+            key={workspaceId + user.id}
+            name={user.name}
+            actor={data.actor}
+            space={data.space}
+            views={views}
+            view={view}
+            people={people}
+            projects={data.projects.filter((p) => !p.archivedAt)}
+          >
+            {content}
+          </Shell>
+        </NotificationProvider>
       </ChatProvider>
     </RealtimeProvider>
   );

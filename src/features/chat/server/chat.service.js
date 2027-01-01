@@ -5,6 +5,7 @@ import { Membership, Workspace, prepare } from "../../workspaces/server/models/w
 import { membership } from "../../projects/server/project.service.js";
 import { User } from "../../identity/server/models/user.model.js";
 import { ConversationGrant } from "../../realtime/server/outbox.model.js";
+import { notify as notifyUsers } from "../../notifications/server/notify.js";
 import { enqueue } from "../../realtime/server/outbox.service.js";
 import { ApiError } from "../../../server/http/errors.js";
 import { Project } from "../../projects/server/project.model.js";
@@ -107,6 +108,12 @@ async function request(actor, email, session) {
   row.requestEmail = email;
   await row.save({ session });
   await enqueue(session, "contact.requested", workspaceId, "user", user._id);
+  await notifyUsers(session, workspaceId, [user._id], {
+    eventKey: "contact:" + row.id + ":" + row.version,
+    type: "contact",
+    title: "Contact request",
+    conversationId: row._id,
+  });
 }
 async function decide(row, userId, c, session) {
   check(c.version === row.version, "CONFLICT");
@@ -118,6 +125,13 @@ async function decide(row, userId, c, session) {
   row.state = active ? "accepted" : "closed";
   row.version++;
   row.presenceId = active ? new mongoose.Types.ObjectId() : null;
+  if (active)
+    await notifyUsers(session, row.workspaceId, [row.requester], {
+      eventKey: "accepted:" + row.id + ":" + row.version,
+      type: "contact",
+      title: "Contact request accepted",
+      conversationId: row._id,
+    });
   row.requestEmail = undefined;
   await row.save({ session });
   for (const p of row.people) {
@@ -278,6 +292,20 @@ export async function chatWrite(workspaceId, userId, c) {
         { session },
       );
       await notify("message.created");
+      for (const p of row.people.filter((p) => String(p.userId) !== userId)) {
+        const mentioned = c.mentions?.includes(String(p.userId));
+        if (!p.muted || mentioned)
+          await notifyUsers(session, workspaceId, [p.userId], {
+            eventKey: "message:" + msg.id,
+            type: mentioned ? "mention" : "message",
+            title: mentioned
+              ? "You were mentioned"
+              : row.kind
+                ? "New group message"
+                : "New personal message",
+            conversationId: row._id,
+          });
+      }
       return publicMessage(msg);
     }
     check(c.seq > floor && c.seq <= row.lastSeq, "INVALID_REQUEST");

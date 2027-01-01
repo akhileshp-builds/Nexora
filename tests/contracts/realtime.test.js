@@ -14,6 +14,10 @@ vi.mock("@/features/realtime/server/access.service", () => ({ tokenParams: mocks
 vi.mock("@/features/realtime/server/ably", () => ({
   ably: () => ({ auth: { requestToken: mocks.issue } }),
 }));
+vi.mock("@/features/notifications/server/notification.service", () => ({
+  scheduledNotifications: async () => {},
+}));
+vi.mock("@/server/db/connection", () => ({ connectDatabase: async () => {} }));
 vi.mock("@/features/realtime/server/worker", () => ({ flush: mocks.flush }));
 it("rejects anonymous, foreign origin and removed members before requesting Ably tokens", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});

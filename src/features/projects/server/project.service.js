@@ -2,6 +2,7 @@ import "server-only";
 import { projectTasks } from "../../tasks/server/task.repository.js";
 import { enqueue } from "../../realtime/server/outbox.service.js";
 import { syncProject } from "../../chat/server/rooms.js";
+import { notify } from "../../notifications/server/notify.js";
 import mongoose from "mongoose";
 import { Project } from "./project.model.js";
 import { ProjectMembership, Folder, Milestone, ProjectActivity } from "./project-access.model.js";
@@ -296,6 +297,12 @@ export async function executeProject(workspaceId, userId, command) {
             },
             { upsert: true, session },
           );
+          await notify(session, workspaceId, [manager.userId], {
+            eventKey: "lead:" + project.id + ":" + project.version,
+            type: "project",
+            title: "You are now project manager",
+            projectId: project._id,
+          });
           project.leadId = manager.userId;
           project.generation = generation(manager);
         }
@@ -355,6 +362,13 @@ export async function executeProject(workspaceId, userId, command) {
       await enqueue(session, "project.updated", workspaceId, "workspace");
     project.version++;
     await project.save({ session });
+    if (command.action === "member" && command.role !== "remove")
+      await notify(session, workspaceId, [command.userId], {
+        eventKey: "project:" + project.id + ":" + project.version,
+        type: "project",
+        title: "Project access updated",
+        projectId: project._id,
+      });
     if (["edit", "member", "archive", "restore"].includes(command.action))
       await syncProject(project, session);
     await record(project, actor, command.action, session);

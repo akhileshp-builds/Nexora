@@ -1,4 +1,5 @@
 import "server-only";
+import { notify } from "../../notifications/server/notify.js";
 import { enqueue } from "../../realtime/server/outbox.service.js";
 import mongoose from "mongoose";
 import { Workspace, prepare } from "../../workspaces/server/models/workspace.model.js";
@@ -56,6 +57,7 @@ export async function taskInTransaction(workspaceId, userId, c, session) {
     check(t, "NOT_FOUND");
     check(t.version === c.version, "CONFLICT");
   }
+  let comment;
   let event = action;
   let patch = {};
   let key = t?.key;
@@ -102,7 +104,7 @@ export async function taskInTransaction(workspaceId, userId, c, session) {
     }
   } else if (action === "comment") {
     for (const id of c.mentions) await eligible(id, true);
-    await TaskComment.create(
+    [comment] = await TaskComment.create(
       [{ ...scope, taskId, author: userId, body: c.body, mentions: c.mentions }],
       { session },
     );
@@ -174,5 +176,32 @@ export async function taskInTransaction(workspaceId, userId, c, session) {
   await enqueue(session, t ? "task.updated" : "task.created", workspaceId, "project", projectId);
   if (f?.assignee && f.assignee !== t?.assignee)
     await enqueue(session, "task.assigned", workspaceId, "project", projectId);
+  const saved = await Task.findOne({ ...scope, key }).session(session);
+  const base = { projectId, taskId: saved._id, eventKey: "task:" + saved.id + ":" + saved.version };
+  if (f?.assignee && f.assignee !== t?.assignee)
+    await notify(session, workspaceId, [f.assignee], {
+      ...base,
+      type: "task",
+      title: t ? "Task reassigned" : "Task assigned",
+    });
+  if (c.status === "Done" && t.status !== "Done")
+    await notify(session, workspaceId, [t.assignee, t.reporter], {
+      ...base,
+      type: "task",
+      title: "Task completed",
+    });
+  if ((c.status === "Review" && t.status !== "Review") || action === "reviewer")
+    await notify(session, workspaceId, [saved.reviewer], {
+      ...base,
+      type: "task",
+      title: "Review requested",
+    });
+  if (action === "comment")
+    await notify(session, workspaceId, c.mentions, {
+      ...base,
+      eventKey: "comment:" + comment.id,
+      type: "mention",
+      title: "Task mention",
+    });
   return { key };
 }

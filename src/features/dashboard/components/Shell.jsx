@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { sections } from "../navigation";
 
 const icons = {
+  notifications: Bell,
   dashboard: LayoutDashboard,
   work: ListChecks,
   projects: Folder,

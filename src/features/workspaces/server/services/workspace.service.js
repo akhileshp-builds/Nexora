@@ -1,6 +1,7 @@
 import "server-only";
 import { enqueue } from "../../../realtime/server/outbox.service.js";
 import { revokeContacts } from "../../../chat/server/revoke.js";
+import { notify } from "../../../notifications/server/notify.js";
 import mongoose from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
 import { Workspace, Membership, Invitation, AuditLog, prepare } from "../models/workspace.model.js";
@@ -182,6 +183,16 @@ async function grant(workspaceId, user, command, session) {
     { session, upsert: true, returnDocument: "after" },
   );
   await enqueue(session, "member.joined", workspaceId, "workspace");
+  const audience = await Membership.distinct("userId", {
+    workspaceId,
+    status: "active",
+    role: { $in: ["owner", "admin"] },
+  }).session(session);
+  await notify(session, workspaceId, audience, {
+    eventKey: "join:" + invitation.id,
+    type: "member",
+    title: "New workspace member joined",
+  });
   invitation.status = "accepted";
   await invitation.save({ session });
   return member;
@@ -273,6 +284,7 @@ export async function execute(workspaceId, userId, command) {
         check(canAssign(actor, target.role, target.permissions));
         target.status = "cancelled";
         await target.save({ session });
+
         input = { email: target.emailKey, role: target.role, permissions: target.permissions };
       }
       if (action !== "cancel") {
@@ -315,6 +327,12 @@ export async function execute(workspaceId, userId, command) {
       }
       target.version++;
       await target.save({ session });
+      if (action === "edit")
+        await notify(session, workspaceId, [target.userId], {
+          eventKey: "permission:" + target.id + ":" + target.version,
+          type: "permission",
+          title: "Workspace permissions updated",
+        });
       await Invitation.updateMany(
         { workspaceId, inviterId: target.userId, status: "pending" },
         { $set: { status: "cancelled" } },

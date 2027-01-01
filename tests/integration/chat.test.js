@@ -1,4 +1,14 @@
-import { it, expect, beforeAll, afterAll } from "vitest";
+import {
+  listNotifications,
+  writeNotification,
+  scheduledNotifications,
+} from "@/features/notifications/server/notification.service";
+import { notify } from "@/features/notifications/server/notify";
+import { sendNotification } from "web-push";
+import { push } from "@/features/notifications/server/push";
+import { command } from "@/features/notifications/schemas/notification.schema";
+import { Notification } from "@/features/notifications/server/notification.model";
+import { vi, it, expect, beforeAll, afterAll } from "vitest";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import mongoose from "mongoose";
 import {
@@ -127,6 +137,89 @@ it("suppresses discovery, gates contact transitions and isolates one persistent 
   expect((await read()).items).toEqual([]);
 }, 30000);
 
+it("targets announcements and deduplicates notifications", async () => {
+  const cmd = {
+    action: "announce",
+    title: "Release",
+    message: "Launch",
+    priority: "Normal",
+    audience: [b],
+    attachments: [],
+    pinned: true,
+    publishAt: new Date(Date.now() - 1000).toISOString(),
+    expiresAt: null,
+  };
+  await expect(writeNotification(w, a, cmd)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await writeNotification(w, admin, cmd);
+  await scheduledNotifications(w);
+  await scheduledNotifications(w);
+  const data = await listNotifications(w, b);
+  expect(data.items.filter((n) => n.type === "news")).toHaveLength(1);
+  expect((await listNotifications(w, a)).news).toHaveLength(0);
+  const n = data.items.find((n) => n.type === "news");
+  await writeNotification(w, b, { action: "read", id: String(n._id) });
+  expect(
+    (await listNotifications(w, b)).items.find((x) => String(x._id) === String(n._id)).readAt,
+  ).toBeTruthy();
+  await expect(
+    writeNotification(w, a, { action: "acknowledge", id: String(n._id) }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await writeNotification(w, b, { action: "all" });
+  expect((await listNotifications(w, admin)).news[0].acknowledgements).toBe(0);
+  await writeNotification(w, b, { action: "acknowledge", id: String(n._id) });
+  expect((await listNotifications(w, admin)).news[0].acknowledgements).toBe(1);
+  const event = { eventKey: "stable-test", title: "Test", type: "member" };
+  await mongoose.connection.transaction(async (session) => {
+    await notify(session, w, [b], event);
+    await notify(session, w, [b], event);
+  });
+  expect(
+    (await listNotifications(w, b)).items.filter((n) => n.eventKey === "stable-test"),
+  ).toHaveLength(1);
+});
+vi.mock("web-push", () => ({ sendNotification: vi.fn() }));
+it("limits push to opted-in users and rejects arbitrary endpoints", async () => {
+  const prefs = {
+    action: "preferences",
+    sound: false,
+    browser: true,
+    disabled: [],
+    subscription: {
+      endpoint: "https://fcm.googleapis.com/test",
+      keys: { auth: "a".repeat(22), p256dh: "b".repeat(87) },
+    },
+  };
+  expect(
+    command.safeParse({
+      ...prefs,
+      subscription: { ...prefs.subscription, endpoint: "https://example.test/" },
+    }).success,
+  ).toBe(false);
+  await writeNotification(w, b, command.parse(prefs));
+  vi.stubEnv("VAPID_PRIVATE_KEY", "test");
+  try {
+    await mongoose.connection.transaction((s) =>
+      notify(s, w, [b], { eventKey: "push-test", type: "member", title: "Private" }),
+    );
+    const row = await Notification.findOne({ workspaceId: w, userId: b, eventKey: "push-test" });
+    const event = {
+      type: "notification.created",
+      scope: { workspaceId: w, id: b },
+      eventId: row.deliveryId,
+    };
+    await push({ ...event, scope: { workspaceId: w, id: a } });
+    expect(sendNotification).not.toHaveBeenCalled();
+    await push(event);
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(sendNotification.mock.calls[0][1]).not.toContain("Private");
+    expect((await listNotifications(w, b)).preferences.subscription).toBeUndefined();
+    await writeNotification(w, b, { ...prefs, browser: false });
+    await push(event);
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 async function connectContact(id, email) {
   await request(email);
   const incoming = (await list(id)).find((r) => r.state === "incoming");

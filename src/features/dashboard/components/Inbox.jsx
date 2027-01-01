@@ -1,5 +1,6 @@
 "use client";
 import { Bell, MessageCircle } from "lucide-react";
+import Notifications from "@/features/notifications/components/Notifications";
 import { Preview } from "@/features/chat/components/ChatProvider";
 import { cn } from "@/lib/utils";
 export default function Inbox({ tab, select, close }) {
@@ -48,20 +49,9 @@ export default function Inbox({ tab, select, close }) {
         role="tabpanel"
         tabIndex={0}
         aria-labelledby={"tab-" + tab}
-        className={
-          tab === "Messages"
-            ? "min-w-0 p-3 text-sm"
-            : "grid justify-items-center gap-4 px-4 py-16 text-center text-sm"
-        }
+        className="min-w-0 p-3 text-sm"
       >
-        {tab === "Notifications" ? (
-          <>
-            <Bell className="text-primary" />
-            No notifications yet
-          </>
-        ) : (
-          <Preview close={close} />
-        )}
+        {tab === "Notifications" ? <Notifications close={close} /> : <Preview close={close} />}
       </div>
     </div>
   );

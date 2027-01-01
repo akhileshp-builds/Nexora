@@ -1,5 +1,11 @@
 # Nexora changelog
 
+## Phase 12 • Notifications and company announcements
+
+- Added persistent targeted notification records, inbox filters, read state, preferences and scheduled news.
+- Integrated task, chat, membership, project and time reminders with the existing outbox.
+- Added explicit acknowledgements, opt-in Web Push and offline recovery coverage.
+
 ## Phase 11 • Group and project chat
 
 - Extended the existing chat service with group roles, project membership synchronization, join boundaries, receipts, mentions, shared pins and message-to-task conversion.
