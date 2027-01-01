@@ -1,4 +1,5 @@
 import "server-only";
+import { monitor } from "@/server/logging/monitor";
 import { after } from "next/server";
 import { ApiError } from "./errors";
 import { logRequest } from "@/server/logging/logger";
@@ -42,6 +43,7 @@ export function withApi(handler, { status = 200 } = {}) {
         cause instanceof ApiError ? cause : new ApiError("INTERNAL");
       response = Response.json({ error: { code, message, fields }, meta }, { status, headers });
     }
+    if (response.status >= 500) await monitor("api.failure");
     logRequest(requestId, response.status, Math.round(performance.now() - start));
     return response;
   };

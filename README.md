@@ -1,5 +1,13 @@
 # Nexora
 
+## Release and acceptance
+
+Use Node 24 and npm ci in a clean checkout. See the [deployment runbook](docs/DEPLOYMENT.md), [security controls](docs/SECURITY.md), [staging checklist](docs/UAT.md), [onboarding guide](docs/ONBOARDING.md) and [Phase 20 decision](docs/phases/PHASE_20_RELEASE_ASSESSMENT.md).
+
+Run npm run format:check, npm run lint, npm audit --omit=dev --audit-level=high, npm run test:ci and npm run build. Install Chromium with npx --no-install playwright install chromium and set BROWSER_CHANNEL=chromium and NEXORA_PUBLIC_CHECKS=1 before npm run test:auth and npm run test:release. Use a clean directory without local secret files. These tests need MongoDB 7.0.14 binary access and free loopback ports 3291 and 3294. They do not establish live provider readiness.
+
+## Earlier setup notes
+
 Phase 04 adds the [workspace and admin console](docs/WORKSPACES.md). Use a transaction-capable MongoDB replica set and sign in at /workspace to select a workspace or accept an invitation.
 
 Phase 03 adds invitation-only authentication. See [authentication setup](docs/AUTHENTICATION.md) for environment variables, owner bootstrap and tests. With the application running, use `npm run test:browser` to check responsive public pages via Microsoft Edge (or set BROWSER_CHANNEL to chrome). PORT selects the local server port.

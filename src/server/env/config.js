@@ -1,4 +1,5 @@
 import "server-only";
+import { assertTarget } from "./release.js";
 import { z } from "zod";
 
 const origin = z.string().refine((value) => {
@@ -15,5 +16,6 @@ export function getConfig(source = process.env) {
     const names = result.error.issues.map((issue) => issue.path[0]);
     throw new Error("Missing or invalid configuration: " + names.join(", "));
   }
+  assertTarget(source);
   return result.data;
 }

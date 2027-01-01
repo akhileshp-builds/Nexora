@@ -1,5 +1,10 @@
 # Nexora changelog
 
+## Phase 20 • Deployment and acceptance
+
+- Added hosted environment checks, migration and seed commands, readiness, sanitized monitoring and CI browser rehearsals.
+- Documented deployment, restore, rollback, onboarding and acceptance gates. See the [release assessment](phases/PHASE_20_RELEASE_ASSESSMENT.md).
+
 ## Phase 17 • Settings and account management
 
 - Added synchronized profiles, appearance, regional formatting, chat privacy and workspace notification preferences.

@@ -10,7 +10,7 @@ function model(name, fields, index, unique = false) {
     },
     { timestamps: true },
   );
-  schema.index({ workspaceId: 1, projectId: 1, ...index }, { unique });
+  schema.index({ workspaceId: 1, projectId: 1, ...index }, unique ? { unique } : {});
   return mongoose.models[name] ?? mongoose.model(name, schema);
 }
 export const Sheet = model(

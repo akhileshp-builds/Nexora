@@ -1,4 +1,5 @@
 import "server-only";
+import { monitor } from "@/server/logging/monitor";
 import { connectDatabase } from "@/server/db/connection";
 import { prepare } from "@/features/workspaces/server/models/workspace.model";
 import { push } from "@/features/notifications/server/push";
@@ -16,7 +17,9 @@ export async function flush(options) {
       console.warn(JSON.stringify({ event: "notification.pushFailed" }));
     }
   }, options);
-  if (result.failed)
+  if (result.failed) {
+    await monitor("outbox.failure");
     console.warn(JSON.stringify({ event: "realtime.deliveryFailed", count: result.failed }));
+  }
   return result;
 }

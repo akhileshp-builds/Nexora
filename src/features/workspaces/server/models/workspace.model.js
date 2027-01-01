@@ -1,4 +1,6 @@
 import "server-only";
+import { hosted } from "../../../../server/env/release.js";
+import { requireMigration } from "../../../../server/db/release.js";
 import mongoose from "mongoose";
 import { Project } from "../../../projects/server/project.model.js";
 import { prepareProjectIndexes } from "../../../projects/server/project-access.model.js";
@@ -87,7 +89,7 @@ import { Sheet, SheetRow, SheetRevision } from "../../../resources/server/sheet.
 import { Library } from "../../../discovery/server/library.model.js";
 import { Sprint } from "../../../planning/server/sprint.model.js";
 let setup;
-async function initialize() {
+export async function initializeCatalog() {
   await prepareProjectIndexes();
   await Promise.all(
     [
@@ -125,7 +127,7 @@ async function initialize() {
     await Role.updateOne({ _id: key }, { $set: { permissions: list } }, { upsert: true });
 }
 export function prepare() {
-  return (setup ??= initialize().catch((error) => {
+  return (setup ??= (hosted() ? requireMigration() : initializeCatalog()).catch((error) => {
     setup = null;
     throw error;
   }));

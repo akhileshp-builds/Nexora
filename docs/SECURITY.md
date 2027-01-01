@@ -1,5 +1,15 @@
 # Threat model and controls
 
+## Hosted release boundary
+
+Follow the [deployment runbook](DEPLOYMENT.md). The server validates the environment, origin and Atlas database name. Database identities must also be isolated by cluster and environment. Never grant preview deployments or PR tests access to staging or production. Restrict deployment bypass to the staging test runner. Keep operator and synthetic account secrets out of the application.
+
+Public health is liveness only. Readiness requires the dispatch bearer secret. Never share it with a public uptime monitor. Block traffic until release inspection and readiness succeed. Configuration warnings alone do not stop startup. Monitor outbox delay and scanner backlog independently.
+
+Application request logs use generated IDs, timestamps, severity, event, status and duration. Error monitoring sends only server-selected categories and event metadata to Sentry with a two-second timeout. Delivery is best effort. Do not collect raw exceptions, cookies, query strings, email links, headers, object URLs or request bodies. Configure equivalent redaction at the edge, in provider logs and drains. Check a synthetic failure and verify retention and access policies before approval.
+
+If exposure is suspected restrict traffic, disable the affected key, rotate in its own environment, redeploy and invalidate affected sessions. Check provider history and scoped audit records. Require a fresh acceptance run before reopening.
+
 Protect credentials, invite links, project data, private chat, employee records and backups. Boundaries run from untrusted browsers through the Next.js process to MongoDB, then through scheduled jobs to email and operational systems. Treat authenticated insiders, malicious links, stolen sessions and faulty retries as threats. These are proposed controls, pending implementation and testing.
 
 |Threat|Control|Evidence required|

@@ -1,3 +1,4 @@
+import { assertTarget } from "../src/server/env/release.js";
 import mongoose from "mongoose";
 import { spawn } from "node:child_process";
 import { ChatFile } from "../src/features/chat/server/chat.model.js";
@@ -22,6 +23,7 @@ function scan(bytes) {
   });
 }
 try {
+  assertTarget();
   await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
   for (const file of await ChatFile.find({ status: "pending" }).sort({ createdAt: 1 }).limit(50)) {
     try {
@@ -31,7 +33,7 @@ try {
         { $set: { status, scannedAt: new Date() } },
       );
     } catch {
-      console.error("File remains quarantined", file.id);
+      console.error("File remains quarantined");
       process.exitCode = 1;
     }
   }

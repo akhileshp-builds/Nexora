@@ -1,4 +1,6 @@
 import "server-only";
+import { hosted } from "../../../../server/env/release.js";
+import { requireMigration } from "../../../../server/db/release.js";
 import mongoose from "mongoose";
 const schema = new mongoose.Schema(
   {
@@ -35,7 +37,9 @@ const limits = new mongoose.Schema({
 export const Limit = mongoose.models.AuthLimit ?? mongoose.model("AuthLimit", limits);
 let indexes;
 export function ensureIndexes() {
-  return (indexes ??= Promise.all([User.createIndexes(), Limit.createIndexes()]).catch((error) => {
+  return (indexes ??= (
+    hosted() ? requireMigration() : Promise.all([User.createIndexes(), Limit.createIndexes()])
+  ).catch((error) => {
     indexes = null;
     throw error;
   }));

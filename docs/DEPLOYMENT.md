@@ -1,21 +1,35 @@
-# Deployment plan • D8
+# Controlled deployment
 
-This plan authorizes no deployment. Use separate local, CI, staging and production databases, credentials, mail domains and backups. Synthetic fixtures only outside production. Select supported Node LTS, npm, Next.js, React, Mongoose and MongoDB releases together after checking engines, peers, support windows, license terms and security advisories. Record versions, SPDX identifiers and license obligations before installation. Keep one npm lockfile.
+Release remains blocked until the [acceptance record](UAT.md) is signed and production is explicitly approved. D8 recovery and load targets below are proposals. Use Node 24, the committed npm lockfile and a fresh checkout of the reviewed SHA. No release command requires a developer env file.
 
-## Runtime dependencies
+## Provision each environment independently
 
-- Long-running Node instances behind HTTPS with SSE buffering disabled, heartbeat below idle timeout, graceful drain and reconnect. Use a shared release artifact and compatible server encryption configuration across instances.
-- MongoDB replica set with transactions, TLS, private network access, scoped runtime user and separate migration identity. Test failover locally and in staging. See [MongoDB transaction prerequisites](https://www.mongodb.com/docs/manual/core/transactions/).
-- Scheduler runs dispatch from the same release with a bounded lease loop. Keep queue age inside D9. Configure authenticated sender domain, delivery monitoring and sandbox mailbox. No real outbound email in tests.
-- Validate APP_ORIGIN, MONGODB_URI, MAIL_API_KEY, MAIL_FROM, DELIVERY_KEY and RATE_LIMIT_KEY at startup. Inject secrets at runtime. Document placeholder names only. Use separate keys by environment and purpose.
+- Local development uses NEXORA_ENV=development, localhost and a disposable replica set. CI uses disposable data and no hosted secrets. Disable deployments from untrusted branches.
+- Create two separate Vercel Next.js projects. Use the Production target of the restricted staging project for staging cron. Keep production promotion manual, disable automatic production Git deploys and leave preview scopes without service keys. Restrict access to staging with deployment protection.
+- Assign a different hostname in each project's Settings → Domains. Copy the exact DNS A or CNAME and ownership TXT records shown by [Vercel](https://vercel.com/docs/domains/working-with-domains/add-a-domain). Confirm valid certificate chain, HTTP to HTTPS redirect and one canonical hostname before sending links.
+- Inject server-only secrets via protected project settings and separate operator vaults per environment. Never expose values via NEXT_PUBLIC variables, PR jobs, arguments, screenshots or traces. Redeploy after rotation. Never reuse projects, keys, buckets, identities or mail senders across stages.
 
-## Release procedure
+## Server configuration
 
-1. Require green [test gates](TESTING.md), approved D8 targets and a reviewed release record. Run npm ci and the production build in a clean environment. Promote the same immutable artifact.
-2. Verify restore point. Inspect index plans, duplicate rows and migration compatibility. Apply additive changes under a migration lock. Record checkpoints for resumable backfills. Avoid destructive schema changes during rollout.
-3. Deploy staging with scheduled dispatch. Check readiness for database, required indexes and configuration. Liveness checks process health only. Keep diagnostic details private.
-4. After explicit production approval, canary application and scheduler with compatible event versions. Check login, workspace isolation, write/read, stream reconnect and delivery using approved test accounts. Expand only while metrics remain healthy.
-5. Pause rollout on access failures, elevated errors, queue backlog or timing regressions. Drain unhealthy instances, pause incompatible consumers and restore the previous compatible artifact. Retain new records. Reconcile event IDs before replay. Restore data only under a separately approved recovery plan.
+1. Set NEXORA_ENV to staging or production. Set APP_ORIGIN and NEXTAUTH_URL to the identical HTTPS origin without trailing slash. Generate NEXTAUTH_SECRET and CRON_SECRET independently with at least 32 random bytes each encoded as unpadded base64url.
+2. Create a dedicated Atlas replica set per stage. Restrict network access to approved application and runner egress. Use TLS and MONGODB_URI in the form mongodb+srv://USER:PERCENT_ENCODED_PASSWORD@HOST.mongodb.net/nexora_staging?retryWrites=true&w=majority (production database nexora_production). Only retryWrites, w, authSource and appName options are accepted. Give runtime database-scoped CRUD, release inspection listIndexes and read, migration operator collection/index creation plus catalog and marker writes. Use a single serialized migration job. Separate scanner and seed identities.
+3. Create a separate [Ably app](https://ably.com/docs/auth/capabilities) and restrict ABLY_API_KEY to the nexora:v1:* namespace and required publish, subscribe and presence operations. Keep the key server-side. Check 120-second tokens against active memberships, test revocation and verify that unauthorized channels fail.
+4. Add a dedicated sending subdomain to [Resend](https://resend.com/docs/dashboard/domains/introduction), publish dashboard SPF and DKIM records, configure DMARC, confirm verified status and disable link tracking. Set domain-scoped sending RESEND_API_KEY and MAIL_FROM on that domain. Limit staging recipients to controlled inboxes.
+5. Create private [R2 storage](https://developers.cloudflare.com/r2/api/tokens/). Disable public domains and r2.dev. Set R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY with object read/write limited to this bucket. Run npm run scan:chat every minute without overlap on an isolated Node worker with the same target settings, bucket read only, chat file metadata read/update, clamscan on PATH and freshclam updates. Process up to 50 pending objects per invocation. Alert on pending age and scanner failures. Never release unscanned files.
+6. Set SENTRY_DSN from a dedicated Node SaaS project (https://PUBLICKEY@oNUMBER.ingest.us.sentry.io/PROJECTNUMBER or equivalent regional ingest). Restrict access, enable scrubbing and alert on new categories. Verify [envelope](https://develop.sentry.dev/sdk/data-model/envelopes/) ingestion in staging. Optional Web Push requires all of VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (mailto or HTTPS).
+
+## Release order
+
+1. Require the GitHub Actions verify status on the protected release branch and disallow bypass. Review the SHA, CI logs and dependency advisories. Install with npm ci. Rehearse in staging first.
+2. Verify [Atlas backups](https://www.mongodb.com/docs/atlas/backup/cloud-backup/overview/) and a fresh restore point. Review duplicate keys, index capacity and catalog changes. With staging migration credentials run npm run db:migrate -- --target=staging. This creates indexes and upserts the permission catalog, checks registered indexes and marks revision 020-indexes-catalog. A failed run may have added indexes. Halt on conflicts, review affected records, then retry. Never drop or deduplicate automatically.
+3. With application settings and index inspection rights run npm run release:check. This validates configuration, revision, indexes and a snapshot transaction. Provider connectivity requires UAT. Deploy only the reviewed staging SHA. Configure [Vercel Cron](https://vercel.com/docs/cron-jobs/manage-cron-jobs) using vercel.json and a [minute-capable plan](https://vercel.com/docs/cron-jobs/usage-and-pricing). Verify authenticated calls to /api/internal/outbox every minute. Avoid duplicate schedulers.
+4. Monitor GET /api/v1/health for 200 and GET /api/internal/readiness with Authorization Bearer CRON_SECRET from a trusted probe for 200. Use the actual token in memory. Readiness checks configuration and database marker, returns 503 on dependency failure and rejects anonymous access. The scheduler secret also permits dispatch. Keep probes private.
+5. On a fresh target before synthetic seeding, inject OWNER_EMAIL for a controlled inbox into the operator job only. Restrict the operator job to one approved email and one execution. Each different address can create another owner workspace. Run npm run release:owner once with the target database and mail settings. Follow the invitation, complete signup and verification, then confirm Owner access. Remove bootstrap access. See [onboarding](ONBOARDING.md). Run [staging UAT](UAT.md).
+6. Only after written production approval repeat steps 1–5 with production secrets and --target=production for migration. Never seed production. Verify production probes and approved owner workflow before opening traffic. No company import is authorized.
+
+## Rollback
+
+On failed probes, isolation issues or sustained errors, restrict traffic and pause dispatch and scanning. Use [Instant Rollback](https://vercel.com/docs/instant-rollback) to restore the last compatible deployment. Check its environment, cron, readiness, login, reads and outbox compatibility before resuming. If no compatible artifact exists keep maintenance restrictions. Retain additive indexes. Reconcile pending IDs and storage references before replay. For data loss restore to a new isolated cluster with external delivery disabled, validate counts, tenant boundaries, indexes and object consistency against independently backed-up private objects. Obtain separate approval before cutover. Retain original data for rollback.
 
 ## Proposed service objectives and recovery
 

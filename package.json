@@ -7,6 +7,13 @@
     "node": "24.x"
   },
   "scripts": {
+    "release:check": "node --conditions=react-server scripts/release.js check",
+    "db:migrate": "node --conditions=react-server scripts/release.js migrate",
+    "seed:staging": "node --conditions=react-server scripts/release.js seed",
+    "smoke:staging": "node tests/staging-smoke.mjs",
+    "test:release": "node --conditions=react-server tests/release-local.mjs",
+    "test:ci": "node tests/ci.mjs",
+    "release:owner": "node --conditions=react-server scripts/bootstrap-owner.js",
     "scan:chat": "node --conditions=react-server scripts/scan-chat-files.js",
     "bootstrap:owner": "node --conditions=react-server --env-file-if-exists=.env.local scripts/bootstrap-owner.js",
     "dev": "next dev",
