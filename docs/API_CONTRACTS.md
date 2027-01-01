@@ -1,5 +1,9 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 13
+
+See [sheet commands, paged reads and version conflicts](RESOURCES.md#api).
+
 ## Implemented in Phase 12
 
 See [notifications and announcements](NOTIFICATIONS.md) for persistent recipient targeting, scheduling and preferences.

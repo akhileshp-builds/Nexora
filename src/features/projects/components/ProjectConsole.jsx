@@ -108,6 +108,7 @@ function folderPath(folder, folders) {
   }
   return names.join(" / ");
 }
+import Resources from "@/features/resources/components/Resources";
 import ProjectChat from "@/features/chat/components/ProjectChat";
 import TaskPanel from "@/features/tasks/components/TaskPanel";
 export default function ProjectConsole({
@@ -265,6 +266,7 @@ export default function ProjectConsole({
               <Button
                 key={t}
                 variant={tab === t ? "primary" : "outline"}
+                data-project-tab=""
                 onClick={() => setTab(t)}
                 aria-pressed={tab === t}
               >
@@ -334,7 +336,14 @@ export default function ProjectConsole({
               )}
             </Card>
           ) : tab === "Resources" ? (
-            folderList
+            <div className="grid min-w-0 gap-4">
+              {folderList}
+              <Resources
+                key={project._id + JSON.stringify(resourceFolders)}
+                workspaceId={workspaceId}
+                projectId={project._id}
+              />
+            </div>
           ) : tab === "Activity History" ? (
             <Card className="space-y-2 p-4">
               {detail.activity.length ? (

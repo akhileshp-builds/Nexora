@@ -80,6 +80,7 @@ import {
   Announcement,
   NotificationPreference,
 } from "../../../notifications/server/notification.model.js";
+import { Sheet, SheetRow, SheetRevision } from "../../../resources/server/sheet.model.js";
 let setup;
 async function initialize() {
   await prepareProjectIndexes();
@@ -103,6 +104,9 @@ async function initialize() {
       Notification,
       Announcement,
       NotificationPreference,
+      Sheet,
+      SheetRow,
+      SheetRevision,
       Outbox,
       ChannelSequence,
       ConversationGrant,

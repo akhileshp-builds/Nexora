@@ -1,3 +1,5 @@
+import { changeSheet, readSheets } from "@/features/resources/server/sheet.service";
+import { command as sheetCommand } from "@/features/resources/schemas/sheet.schema";
 import { tokenParams } from "@/features/realtime/server/access.service";
 import { channelName } from "@/features/realtime/contracts";
 import { Outbox, ConversationGrant } from "@/features/realtime/server/outbox.model";
@@ -83,6 +85,73 @@ it("creates scoped projects and rejects duplicate keys and unauthorized creation
   await expect(projectDetail(b, owner, project)).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect((await dashboard(w, member)).projects).toHaveLength(0);
   expect((await projectDetail(w, owner, project)).project.createdBy).toBe(owner);
+});
+it("scopes project sheets and folders, archives, restores and duplicates", async () => {
+  const run = (c) => changeSheet(w, owner, sheetCommand.parse({ ...c, projectId: project }));
+  const create = { action: "create", name: "Demo", prototype: true, folderId: null };
+  await expect(run({ ...create, folderId: b })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const folder = await Folder.create({
+    workspaceId: w,
+    projectId: project,
+    name: "Phase 13",
+    nameKey: "phase13",
+  });
+  const ref = await run({ ...create, folderId: folder.id });
+  const q = { projectId: project, id: ref.id };
+  await expect(readSheets(w, member, q)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(readSheets(b, owner, q)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(readSheets(w, owner, { id: ref.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect((await readSheets(w, owner, q)).columns).toHaveLength(10);
+  const copy = await run({ ...ref, action: "duplicate" });
+  expect(copy.id).not.toBe(ref.id);
+  const archived = await run({ ...ref, action: "archive" });
+  expect((await readSheets(w, owner, q)).edit).toBe(false);
+  await run({ ...archived, action: "restore" });
+  expect((await readSheets(w, owner, q)).history).toHaveLength(3);
+});
+it("pages bounded rows and rejects racing edits and permission escalation", async () => {
+  const run = (user, c) => changeSheet(w, user, sheetCommand.parse({ ...c, projectId: null }));
+  const ref = await run(owner, {
+    action: "create",
+    name: "Registry",
+    folderId: null,
+    prototype: false,
+  });
+  const q = { id: ref.id };
+  const { columns } = await readSheets(w, owner, q);
+  const sheet = {
+    columns,
+    access: "shared",
+    name: "Registry",
+    attachments: ["https://example.test/file"],
+    folderId: null,
+    rows: Array.from({ length: 53 }, (_, i) => [String(i), ""]),
+  };
+  const save = { ...ref, action: "save", sheet };
+  await expect(
+    run(member, { ...save, sheet: { ...sheet, access: "private" } }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  const results = await Promise.allSettled([run(owner, save), run(member, save)]);
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(results.find((r) => r.status === "rejected").reason.code).toBe("CONFLICT");
+  expect((await readSheets(w, member, { ...q, page: 1 })).rows).toHaveLength(3);
+  await expect(run(member, { ...save, sheet: { ...sheet, rows: [] } })).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+  expect((await readSheets(w, member, q)).count).toBe(53);
+  const copy = await run(owner, { action: "duplicate", id: ref.id, version: 2 });
+  expect((await readSheets(w, owner, { id: copy.id })).count).toBe(53);
+  await run(owner, {
+    ...save,
+    version: 2,
+    sheet: { ...sheet, name: "Restricted", access: "readonly" },
+  });
+  await expect(run(member, { ...save, version: 3 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await run(owner, { ...save, version: 3, sheet: { ...sheet, access: "private", rows: [] } });
+  await expect(readSheets(w, member, q)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect((await readSheets(w, member, {})).sheets.some((r) => r._id.toString() === ref.id)).toBe(
+    false,
+  );
 });
 it("scopes subscriptions to active grants and denies cross-workspace channels", async () => {
   const channel = (kind, id) => channelName({ workspaceId: w, kind, id });

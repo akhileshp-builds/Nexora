@@ -1,5 +1,9 @@
 # MongoDB logical model
 
+## Phase 13 implementation
+
+The [bounded registry](RESOURCES.md) supersedes the proposed sparse cell layout below. Sheets store scope, creator generation, folder, name, access, archive flag, column definitions, attachment links, row count and version. The scope and archive index orders by update time. SheetRow documents store bounded values with a unique workspace, project, sheet and zero-based position key. SheetRevision records actor, action, row count and timestamps with a unique version per scoped sheet. A sheet-level version protects batched row updates, including truncation and reordering.
+
 ## Phase 07 implementation
 
 [Task models](../src/features/tasks/server/task.model.js) supersede the planned task records below. Project.taskSequence increments transactionally. The task key captures the project key at creation and is unique within workspace and project. Parent is immutable and limited to one level. Dependencies form an acyclic graph within the project. TaskComment stores taskId, workspaceId, projectId, author, body and mention IDs separately. Task and comment mutations increment the task version and write ProjectActivity in the same transaction.

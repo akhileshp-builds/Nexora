@@ -1,3 +1,4 @@
+import Resources from "@/features/resources/components/Resources";
 import Notifications, {
   NotificationProvider,
 } from "@/features/notifications/components/Notifications";
@@ -36,7 +37,8 @@ export default async function WorkspacePage({ params, searchParams }) {
   if (!views.includes(view)) notFound();
   const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
   let content;
-  if (view === "notifications") content = <Notifications full />;
+  if (view === "resources") content = <Resources workspaceId={workspaceId} />;
+  else if (view === "notifications") content = <Notifications full />;
   else if (view === "messages")
     content = <Messages initial={typeof q === "string" ? q : ""} key={q} />;
   else if (view === "time")

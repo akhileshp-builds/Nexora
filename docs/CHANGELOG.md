@@ -1,5 +1,10 @@
 # Nexora changelog
 
+## Phase 13 • Resources and spreadsheet management
+
+- Added workspace and project registries with typed cells, folders, access modes, version checks and change history.
+- Added CSV and XLSX exchange, attachment links and browser coverage for autosave and reopening sheets.
+
 ## Phase 12 • Notifications and company announcements
 
 - Added persistent targeted notification records, inbox filters, read state, preferences and scheduled news.

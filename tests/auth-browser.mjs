@@ -104,6 +104,31 @@ try {
   await page.getByRole("textbox", { name: "Search" }).fill("Launch test");
   await page.getByRole("link", { name: "Launch test" }).click();
   await page.getByRole("heading", { name: "Launch test", exact: true }).waitFor();
+  const resources = page.getByRole("button", { name: "Resources", exact: true });
+  await resources.click();
+  await page.getByLabel("Sheet name").fill("Prototype lab");
+  await page.getByRole("button", { name: "Create sheet" }).click();
+  await page.getByRole("button", { name: "Add row" }).click({ timeout: 10000 });
+  await page.getByLabel("Prototype Name row 1").fill("Explorer");
+  await page.getByLabel("Demo URL row 1").fill("https://example.test/");
+  await page.getByText(/Saved · v[2-9]/).waitFor({ timeout: 10000 });
+  await page.reload();
+  await resources.click();
+  await page.getByRole("button", { name: "Prototype lab" }).click();
+  assert.equal(await page.getByLabel("Prototype Name row 1").inputValue(), "Explorer");
+  const download = page.waitForEvent("download", { timeout: 12000 });
+  await page.getByRole("button", { name: "Export XLSX" }).click();
+  const file = await download;
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "resources.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: await import("node:fs/promises").then(async (fs) => fs.readFile(await file.path())),
+  });
+  assert.equal(
+    await page.getByLabel("Prototype Name row 2").inputValue({ timeout: 10000 }),
+    "Explorer",
+  );
+  await page.getByText(/Saved · v[3-9]/).waitFor({ timeout: 10000 });
   const board = page.getByRole("button", { name: "Task Board" });
   await board.click();
   await page.getByRole("button", { name: "New task" }).click();
