@@ -1,3 +1,10 @@
+import { executeProject, projectDetail } from "@/features/projects/server/project.service";
+import { projectCommands } from "@/features/projects/schemas/project.schema";
+import { executeTask } from "@/features/tasks/server/task.service";
+import { taskCommands } from "@/features/tasks/schemas/task.schema";
+import { changeSheet, readSheets } from "@/features/resources/server/sheet.service";
+import { command as sheetCommand } from "@/features/resources/schemas/sheet.schema";
+import { listNotifications } from "@/features/notifications/server/notification.service";
 import { it, expect, vi, beforeAll, afterAll } from "vitest";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
@@ -95,8 +102,6 @@ it("protects owner, applies role changes and rejects stale edits", async () => {
   const edit = { ...target("edit", m), ...access("manager") };
   await expect(execute(a, member.id, edit)).rejects.toMatchObject({ code: "FORBIDDEN" });
   await execute(a, admin.id, edit);
-  const { listNotifications } =
-    await import("@/features/notifications/server/notification.service");
   expect(
     (await listNotifications(a, member.id)).items.filter((n) => n.type === "permission"),
   ).toHaveLength(1);
@@ -154,3 +159,89 @@ it("requires verified signup and explicit acceptance for a new employee", async 
   await execute(a, person.id, { action: "accept", id: String(data.invites[0]._id), version: 1 });
   expect((await listSpaces(person.id)).spaces).toHaveLength(1);
 }, 20000);
+
+it("hands an admin-created project to a manager and verifies the invited employee's work", async () => {
+  const email = "journey@example.test";
+  await execute(a, admin.id, { action: "invite", email, ...access("viewer") });
+  const token = sendLink.mock.calls.at(-1)[2];
+  expect(
+    await signup({ email, token, displayName: "Journey", password: "synthetic employee password" }),
+  ).toBe(true);
+  expect(await redeem({ token: sendLink.mock.calls.at(-1)[2] }, "verify")).toBe(true);
+  const employee = (await User.findOne({ emailKey: email })).id;
+  const invitation = (await listSpaces(employee)).invites[0];
+  await execute(a, employee, {
+    action: "accept",
+    id: String(invitation._id),
+    version: invitation.version,
+  });
+  const grant = await Membership.findOne({ workspaceId: a, userId: employee });
+  await execute(a, admin.id, { ...target("edit", grant), ...access("member") });
+  expect((await dashboard(a, employee)).actor).toMatchObject(access("member"));
+  const manager = (await user("lead")).id;
+  await add(a, manager, "manager");
+  const project = (id, c) => executeProject(a, id, projectCommands.parse(c));
+  const fields = {
+    name: "Operations",
+    key: "ops",
+    description: "",
+    startAt: null,
+    dueAt: null,
+    priority: "high",
+    status: "active",
+    visibility: "private",
+    folderId: null,
+  };
+  const create = { action: "create", ...fields };
+  await expect(project(manager, create)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  const projectId = (await project(admin.id, create)).id;
+  await project(admin.id, { ...fields, action: "edit", projectId, managerId: manager, version: 1 });
+  await project(manager, { action: "member", projectId, userId: employee, role: "contributor" });
+  const task = (userId, c) => executeTask(a, userId, taskCommands.parse({ ...c, projectId }));
+  await task(manager, {
+    action: "create",
+    fields: {
+      title: "Release",
+      description: "",
+      type: "Task",
+      priority: "High",
+      assignee: employee,
+      reviewer: manager,
+      blocked: false,
+      start: null,
+      due: null,
+      hours: 1,
+      labels: [],
+      parent: null,
+      dependencies: [],
+      attachments: [],
+    },
+  });
+  const read = async () => (await projectDetail(a, employee, projectId)).tasks[0];
+  const initial = await read();
+  expect(initial).toMatchObject({ assignee: employee, priority: "High" });
+  expect(
+    (await listNotifications(a, employee)).items.some((n) => String(n.taskId) === initial._id),
+  ).toBe(true);
+  for (const status of ["To Do", "In Progress", "Review", "Done"]) {
+    const { version } = await read();
+    await task(status === "Done" ? manager : employee, {
+      action: "move",
+      taskId: initial._id,
+      status,
+      version,
+    });
+    expect((await read()).status).toBe(status);
+  }
+  const write = (c) => changeSheet(a, employee, sheetCommand.parse({ projectId, ...c }));
+  const ref = await write({ action: "create", name: "Links", prototype: false, folderId: null });
+  const query = { projectId, id: ref.id };
+  const { columns } = await readSheets(a, employee, query);
+  const rows = [["Prototype", "https://example.test/"]];
+  await write({
+    ...ref,
+    action: "save",
+    sheet: { name: "Links", columns, folderId: null, access: "shared", attachments: [], rows },
+  });
+  expect((await readSheets(a, manager, query)).rows).toEqual(rows);
+}, 30000);

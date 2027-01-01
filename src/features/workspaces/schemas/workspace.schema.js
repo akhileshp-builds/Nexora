@@ -2,7 +2,7 @@ import { z } from "zod";
 import { email } from "../../identity/schemas/auth.schema.js";
 import { roles, permissions } from "../permissions.js";
 export const id = z.string().regex(/^[a-f\d]{24}$/);
-const name = z.string().trim().min(1).max(80);
+export const name = z.string().trim().min(1).max(80);
 const access = {
   role: z.enum(Object.keys(roles)),
   permissions: z

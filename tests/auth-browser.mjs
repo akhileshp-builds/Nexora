@@ -31,6 +31,7 @@ const app = spawn(
       APP_ORIGIN: origin,
       NEXTAUTH_URL: origin,
       NEXTAUTH_SECRET: randomBytes(32).toString("hex"),
+      ABLY_API_KEY: "",
       RESEND_API_KEY: "",
       MAIL_FROM: "",
     },
@@ -57,6 +58,11 @@ try {
   for (let retry = 0; retry < 40; retry++) {
     if (await fetch(origin + "/api/v1/health").catch(() => null)) break;
     await wait(250);
+  }
+  if (process.env.NEXORA_PUBLIC_CHECKS === "1") {
+    process.env.PORT = new URL(origin).port;
+    await import("./smoke.mjs");
+    await import("./public-browser.mjs");
   }
   await page.goto(origin + "/workspace");
   await page.waitForURL(origin + "/login");
@@ -165,7 +171,13 @@ try {
   await handle.dragTo(page.getByRole("region", { name: "Backlog" }), { steps: 20 });
   await page.getByText("Test move rejected").waitFor({ timeout: 10000 });
   await todo.getByText("Persist movement").waitFor({ timeout: 10000 });
-  await todo.getByText("Persist movement").press("Enter");
+  // The dnd-kit pointer sensor captures clicks for 50 ms after pointerup,
+  // including the click synthesized by Enter. Wait on the same browser clock.
+  await page.waitForTimeout(60);
+  const restoredTask = todo.getByRole("button", { name: "Persist movement", exact: true });
+  await restoredTask.focus();
+  assert.ok(await restoredTask.evaluate((el) => el === document.activeElement));
+  await restoredTask.press("Enter");
   const back = page.getByRole("button", { name: "Move to Backlog" });
   await back.waitFor();
   const moved = page.waitForResponse(
@@ -393,6 +405,22 @@ try {
   await page.getByRole("button", { name: "Save name" }).click();
   await page.getByRole("heading", { name: "Example team" }).waitFor({ timeout: 10000 });
   await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const settingsUrl = origin + "/api/v1/settings";
+  const account = await page.request.get(settingsUrl);
+  assert.equal(account.status(), 200);
+  assert.equal(account.headers()["cache-control"], "no-store");
+  const accountData = (await account.json()).data;
+  assert.equal(accountData.email, email);
+  assert.ok(accountData.sessions.some((s) => s.current));
+  assert.deepEqual(Object.keys(accountData.sessions[0]).sort(), [
+    "current",
+    "expiresAt",
+    "id",
+    "lastSeenAt",
+    "remember",
+  ]);
+  const literalName = "Test <b>QA</b>";
+  await page.getByLabel("Profile name", { exact: true }).fill(literalName);
   await page.getByLabel("Designation").fill("Architect");
   await page.locator('select[name="theme"]').selectOption("dark");
   await page.getByLabel("Share read receipts").uncheck();
@@ -407,6 +435,13 @@ try {
   assert.equal((await savedPreference).status(), 200);
   await page.reload();
   await page.getByLabel("Designation").waitFor();
+  const profileButton = page.getByRole("button", { name: "User profile" });
+  assert.ok((await profileButton.textContent()).includes(literalName));
+  assert.equal(await profileButton.locator("b").count(), 0);
+  assert.equal(
+    await page.getByLabel("Profile name", { exact: true }).getAttribute("maxlength"),
+    "120",
+  );
   assert.equal(await page.getByLabel("Designation").inputValue(), "Architect");
   assert.equal(await page.getByLabel("Share read receipts").isChecked(), false);
   await page.locator("html[data-theme=dark]").waitFor();
@@ -441,8 +476,8 @@ try {
       .countDocuments({ summary: "Finished verification", open: false, state: "Completed" }),
     1,
   );
-  await page.waitForURL(origin + "/login");
   await page.context().addCookies(cookies);
+  assert.equal((await page.request.get(settingsUrl)).status(), 401);
   await page.goto(origin + "/workspace");
   await page.waitForURL(origin + "/login");
   console.log("Auth.js login, access guards, CSRF and revoked cookie checks passed.");

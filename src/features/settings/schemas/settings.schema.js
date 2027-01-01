@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { email, password } from "../../identity/schemas/auth.schema.js";
-import { id } from "../../workspaces/schemas/workspace.schema.js";
+import { displayName, email, password } from "../../identity/schemas/auth.schema.js";
+import { id, name } from "../../workspaces/schemas/workspace.schema.js";
 const image = z
   .string()
   .max(150000)
@@ -51,7 +51,7 @@ export const command = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("profile"),
     version,
-    displayName: text.min(1),
+    displayName,
     designation: text,
     department: text,
     image,
@@ -61,7 +61,7 @@ export const command = z.discriminatedUnion("action", [
     action: z.literal("workspace"),
     workspaceId: id,
     version,
-    name: z.string().trim().min(2).max(80),
+    name,
     logo: image,
     policy,
   }),

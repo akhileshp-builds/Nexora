@@ -161,7 +161,7 @@ function Personal({ profile }) {
                 <Input
                   name={key}
                   required={key === "displayName"}
-                  maxLength={100}
+                  maxLength={key === "displayName" ? 120 : 100}
                   defaultValue={profile[key]}
                 />
               </label>
