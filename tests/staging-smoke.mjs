@@ -25,9 +25,16 @@ export async function smoke(origin, env, local = false) {
       try {
         const page = await context.newPage();
         if (Object.keys(headers).length)
-          await page.route(origin + "/**", (route) =>
-            route.continue({ headers: { ...route.request().headers(), ...headers } }),
-          );
+          await page.route(origin + "/**", async (route) => {
+            // Keep automation credentials on the original request only.
+            const response = await route.fetch({
+              headers: { ...(await route.request().allHeaders()), ...headers },
+              maxRedirects: 0,
+            });
+            const location = response.headers().location;
+            if (location && new URL(location, origin).origin !== origin) return route.abort();
+            await route.fulfill({ response });
+          });
         async function get(path) {
           const response = await page.request.get(origin + path, { headers, maxRedirects: 0 });
           assert.equal(response.status(), 200);

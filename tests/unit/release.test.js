@@ -1,6 +1,11 @@
 import { expect, it, vi, afterEach } from "vitest";
 import { checkRelease } from "@/server/env/release";
 import { monitor } from "@/server/logging/monitor";
+import { GET } from "@/app/api/internal/readiness/route";
+import { connectDatabase } from "@/server/db/connection";
+import { requireMigration } from "@/server/db/release";
+vi.mock("@/server/db/connection", () => ({ connectDatabase: vi.fn() }));
+vi.mock("@/server/db/release", () => ({ requireMigration: vi.fn() }));
 const origin = "https://uat.example.test";
 const env = {
   NEXORA_ENV: "staging",
@@ -34,6 +39,29 @@ it("enforces hosted environment separation and complete provider configuration",
     { SENTRY_DSN: origin },
   ])
     expect(() => checkRelease({ ...env, ...patch })).toThrow();
+});
+it("protects readiness before database access and hides dependency failures", async () => {
+  for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true })),
+  );
+  const probe = (token) =>
+    GET(
+      new Request(origin + "/api/internal/readiness", {
+        headers: { authorization: "Bearer " + token },
+      }),
+    );
+  expect((await probe("wrong")).status).toBe(403);
+  expect(connectDatabase).not.toHaveBeenCalled();
+  requireMigration.mockRejectedValueOnce(new Error(env.MONGODB_URI));
+  const failed = await probe(env.CRON_SECRET);
+  expect(failed.status).toBe(503);
+  expect(await failed.text()).not.toContain(env.MONGODB_URI);
+  const ready = await probe(env.CRON_SECRET);
+  expect(ready.status).toBe(200);
+  expect(ready.headers.get("cache-control")).toBe("no-store");
+  expect((await ready.json()).data).toEqual({ status: "ready" });
 });
 it("only reports allowed categories and never includes application credentials", async () => {
   vi.stubEnv("SENTRY_DSN", env.SENTRY_DSN);

@@ -1,4 +1,6 @@
 import "server-only";
+export const SENTRY_DSN_PATTERN =
+  /^https:\/\/[a-zA-Z0-9]+@o\d+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io\/\d+$/;
 export const hosted = (env = process.env) => ["staging", "production"].includes(env.NEXORA_ENV);
 
 export function assertTarget(env = process.env) {
@@ -41,7 +43,7 @@ export function checkRelease(env = process.env) {
     R2_BUCKET: /^[a-z0-9-]{3,63}$/,
     R2_ACCESS_KEY_ID: /^\S+$/,
     R2_SECRET_ACCESS_KEY: /^\S+$/,
-    SENTRY_DSN: /^https:\/\/[a-zA-Z0-9]+@o\d+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io\/\d+$/,
+    SENTRY_DSN: SENTRY_DSN_PATTERN,
   };
   if (env.VAPID_PUBLIC_KEY || env.VAPID_PRIVATE_KEY || env.VAPID_SUBJECT)
     Object.assign(required, {

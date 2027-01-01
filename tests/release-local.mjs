@@ -16,7 +16,11 @@ const db = await MongoMemoryReplSet.create({
 const uri = db.getUri("nexora_staging");
 const secret = () => randomBytes(32).toString("hex");
 const origin = "http://127.0.0.1:3294";
-const fixture = { NEXORA_ENV: "staging", BROWSER_CHANNEL: process.env.BROWSER_CHANNEL };
+const fixture = {
+  VERCEL_AUTOMATION_BYPASS_SECRET: secret(),
+  NEXORA_ENV: "staging",
+  BROWSER_CHANNEL: process.env.BROWSER_CHANNEL,
+};
 for (const role of personas) fixture["UAT_" + role.toUpperCase() + "_PASSWORD"] = secret();
 let app;
 try {
@@ -26,7 +30,9 @@ try {
   await migrate();
   await inspectDatabase();
   await assert.rejects(seed({ ...fixture, NEXORA_ENV: "production" }));
-  assert.equal(await seed(fixture), true);
+  const attempts = await Promise.allSettled([seed(fixture), seed(fixture)]);
+  assert.equal(attempts.filter((r) => r.status === "fulfilled" && r.value === true).length, 1);
+  assert.equal(await mongoose.connection.db.collection("users").countDocuments(), 4);
   assert.equal(await seed(fixture), false);
   console.log("Migration and fixture replay passed");
   app = spawn(

@@ -1,5 +1,5 @@
 import "server-only";
-import { hosted } from "../env/release.js";
+import { hosted, SENTRY_DSN_PATTERN } from "../env/release.js";
 
 // No exception, request, path, cookie, user, body or provider response enters the envelope.
 export async function monitor(kind) {
@@ -8,8 +8,7 @@ export async function monitor(kind) {
   if (!hosted() || !process.env.SENTRY_DSN) return;
   try {
     const dsn = process.env.SENTRY_DSN;
-    if (!/^https:\/\/[a-zA-Z0-9]+@o\d+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io\/\d+$/.test(dsn))
-      throw Error();
+    if (!SENTRY_DSN_PATTERN.test(dsn)) throw Error();
     const url = new URL(dsn);
     const event_id = crypto.randomUUID().replaceAll("-", "");
     const body =
