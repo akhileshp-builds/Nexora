@@ -1,4 +1,6 @@
 import "server-only";
+import { Sprint } from "../../planning/server/sprint.model.js";
+import { planSprint } from "../../planning/server/sprint.service.js";
 import { projectTasks } from "../../tasks/server/task.repository.js";
 import { enqueue } from "../../realtime/server/outbox.service.js";
 import { syncProject } from "../../chat/server/rooms.js";
@@ -183,6 +185,7 @@ export async function projectDetail(workspaceId, userId, projectId) {
           grants.find((g) => String(g.userId) === String(m.userId))?.joinedAt ?? project.createdAt,
       })),
       folders: await Folder.find(scope).lean(),
+      sprints: await Sprint.find(scope).sort({ start: -1, createdAt: -1 }).lean(),
       milestones: await Milestone.find(scope).sort({ dueAt: 1 }).lean(),
       activity: await ProjectActivity.find(scope).sort({ createdAt: -1 }).limit(100).lean(),
     }),
@@ -265,7 +268,8 @@ export async function executeProject(workspaceId, userId, command) {
       project.archivedAt = command.action === "archive" ? new Date() : null;
     } else {
       check(!project.archivedAt, "CONFLICT");
-      if (command.action === "edit") {
+      if (command.action.startsWith("sprint-")) await planSprint(project, actor, command, session);
+      else if (command.action === "edit") {
         check(project.version === command.version, "CONFLICT");
         check(
           !command.startAt || !command.dueAt || command.startAt <= command.dueAt,

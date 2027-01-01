@@ -18,6 +18,8 @@ const schema = new mongoose.Schema(
     blocked: Boolean,
     start: String,
     due: String,
+    reviewDate: String,
+    sprintId: id,
     hours: Number,
     labels: [String],
     parent: id,
@@ -35,6 +37,9 @@ schema.index({ workspaceId: 1, assignee: 1, status: 1 });
 schema.index({ workspaceId: 1, projectId: 1, title: 1 });
 schema.index({ workspaceId: 1, projectId: 1, assignee: 1, status: 1, priority: 1 });
 schema.index({ workspaceId: 1, projectId: 1, completedAt: 1 });
+schema.index({ workspaceId: 1, projectId: 1, sprintId: 1, status: 1 });
+schema.index({ workspaceId: 1, projectId: 1, due: 1 });
+schema.index({ reviewDate: 1, status: 1 });
 const comments = new mongoose.Schema(
   { workspaceId: id, projectId: id, taskId: id, author: id, body: String, mentions: [id] },
   { timestamps: true },

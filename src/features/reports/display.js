@@ -1,4 +1,8 @@
 export const labels = {
+  initial: "At start",
+  velocity: "Velocity",
+  carry: "Carried",
+  closed: "Closed",
   projects: "Projects",
   activeProjects: "Active projects",
   total: "Tasks",
@@ -117,7 +121,9 @@ export function note(key, r) {
 }
 export async function download(data, format) {
   const { delimited, excel } = await import("../resources/exchange");
-  const keys = Object.keys(labels);
+  const keys = Object.keys(labels).filter(
+    (k) => !["initial", "velocity", "carry", "closed"].includes(k),
+  );
   const values = (r) => keys.map((k) => r[k] ?? "");
   const matrix = [
     ["Nexora reports", data.asOf],
@@ -130,6 +136,17 @@ export async function download(data, format) {
     ["Summary", "All selected", ...values(data.summary)],
     ...data.projects.map((r) => ["Project", r.name, ...values(r)]),
     ...data.people.map((r) => ["Employee", r.name, ...values(r)]),
+    [],
+    ["Sprint", "Closed", "At start", "At close", "Velocity", "Carried", "Progress (%)"],
+    ...data.sprints.map((s) => [
+      s.name,
+      s.closed,
+      s.initial,
+      s.total,
+      s.velocity,
+      s.carry,
+      s.progress ?? "",
+    ]),
     [],
     ["Day", "Completions"],
     ...data.daily.map((r) => [r.date, r.completed]),

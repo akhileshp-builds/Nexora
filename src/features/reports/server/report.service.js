@@ -1,5 +1,6 @@
 import "server-only";
 import mongoose from "mongoose";
+import { Sprint } from "../../planning/server/sprint.model.js";
 import { DateTime } from "luxon";
 import { prepare } from "../../workspaces/server/models/workspace.model.js";
 import { statuses } from "../../tasks/workflow.js";
@@ -73,9 +74,30 @@ export async function report(workspaceId, userId, q, now = new Date()) {
         collect(await comparison(ctx, q, period, session));
         collect(await reviews(ctx, q, period, session));
       }
+      const closed =
+        q.member || q.priority || q.status
+          ? []
+          : await Sprint.find({
+              ...ctx.scope,
+              state: "completed",
+              completedAt: { $gte: period.start, $lt: period.until },
+            })
+              .session(session)
+              .sort({ completedAt: -1 })
+              .lean();
+      const sprints = closed.map((s) => ({
+        name: projects.get(String(s.projectId)).name + " · " + s.name,
+        initial: s.initial,
+        total: s.total,
+        velocity: s.done,
+        carry: s.total - s.done,
+        progress: ratio(s.done, s.total),
+        closed: DateTime.fromJSDate(s.completedAt, { zone: q.zone }).toISODate(),
+      }));
       const option = (u) => ({ id: String(u._id), name: u.displayName || u.name || "Member" });
       return {
         asOf: now,
+        sprints,
         filters: q,
         admin: ctx.admin,
         projectOptions: ctx.projects.map(option),

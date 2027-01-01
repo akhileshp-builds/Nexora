@@ -1,3 +1,4 @@
+import Calendar from "@/features/planning/components/Calendar";
 import Reports from "@/features/reports/components/Reports";
 import { Discovery, LibraryProvider } from "@/features/discovery/components/Library";
 import Resources from "@/features/resources/components/Resources";
@@ -34,14 +35,23 @@ export default async function WorkspacePage({ params, searchParams }) {
     if (error.code === "NOT_FOUND") notFound();
     throw error;
   });
-  const { view = "dashboard", q = "", task = "", sheet = "", folder = "" } = await searchParams;
+  const {
+    view = "dashboard",
+    q = "",
+    task = "",
+    sheet = "",
+    folder = "",
+    section = "",
+  } = await searchParams;
   const views = availableViews(data.actor);
   if (!views.includes(view)) notFound();
   const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
   let content;
   const sheetId = id.safeParse(sheet).success ? sheet : "",
     folderId = id.safeParse(folder).success ? folder : "";
-  if (view === "reports")
+  const initialSection = ["Timeline", "Sprints"].includes(section) ? section : "";
+  if (view === "calendar") content = <Calendar key={workspaceId} workspaceId={workspaceId} />;
+  else if (view === "reports")
     content = (
       <Reports
         key={workspaceId + user.id}
@@ -96,10 +106,11 @@ export default async function WorkspacePage({ params, searchParams }) {
       : null;
     content = (
       <ProjectConsole
+        initialSection={initialSection}
         initialTask={task}
         initialSheet={sheetId}
         initialFolder={folderId}
-        key={q + task + sheetId + folderId || "projects"}
+        key={q + task + sheetId + folderId + initialSection || "projects"}
         workspaceId={workspaceId}
         projects={data.projects}
         folders={await workspaceFolders(workspaceId, user.id)}

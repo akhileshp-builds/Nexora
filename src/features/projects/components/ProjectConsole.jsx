@@ -1,4 +1,6 @@
 "use client";
+import Timeline from "@/features/planning/components/Timeline";
+import Sprints from "@/features/planning/components/Sprints";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,6 +16,7 @@ const tabs = [
   "Task Board",
   "Task List",
   "Timeline",
+  "Sprints",
   "Members",
   "Resources",
   "Project Chat",
@@ -114,6 +117,7 @@ import ProjectChat from "@/features/chat/components/ProjectChat";
 import TaskPanel from "@/features/tasks/components/TaskPanel";
 export default function ProjectConsole({
   initialTask,
+  initialSection,
   initialSheet,
   initialFolder,
   workspaceId,
@@ -125,7 +129,11 @@ export default function ProjectConsole({
   const router = useRouter();
   const [panel, setPanel] = useState(null);
   const [tab, setTab] = useState(
-    initialTask ? "Task List" : initialSheet || initialFolder ? "Resources" : "Overview",
+    initialTask
+      ? "Task List"
+      : initialSheet || initialFolder
+        ? "Resources"
+        : initialSection || "Overview",
   );
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -322,26 +330,31 @@ export default function ProjectConsole({
                 </div>
               ))}
             </Card>
+          ) : tab === "Sprints" ? (
+            <Sprints {...{ detail, editable, busy, run }} />
           ) : tab === "Timeline" ? (
-            <Card className="space-y-3 p-4">
-              {editable && <Button onClick={() => open("milestone")}>Add milestone</Button>}
-              {detail.milestones.length ? (
-                detail.milestones.map((m) => (
-                  <div className="flex flex-wrap items-center gap-2 border-b p-2" key={m._id}>
-                    <span className="mr-auto">
-                      {m.name} · {m.dueAt.slice(0, 10)} · {m.completedAt ? "Complete" : "Pending"}
-                    </span>
-                    {editable && (
-                      <Button variant="outline" onClick={() => open("milestone", m)}>
-                        Edit
-                      </Button>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p>No milestones yet.</p>
-              )}
-            </Card>
+            <>
+              <Timeline detail={detail} />
+              <Card className="space-y-3 p-4">
+                {editable && <Button onClick={() => open("milestone")}>Add milestone</Button>}
+                {detail.milestones.length ? (
+                  detail.milestones.map((m) => (
+                    <div className="flex flex-wrap items-center gap-2 border-b p-2" key={m._id}>
+                      <span className="mr-auto">
+                        {m.name} · {m.dueAt.slice(0, 10)} · {m.completedAt ? "Complete" : "Pending"}
+                      </span>
+                      {editable && (
+                        <Button variant="outline" onClick={() => open("milestone", m)}>
+                          Edit
+                        </Button>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <p>No milestones yet.</p>
+                )}
+              </Card>
+            </>
           ) : tab === "Resources" ? (
             <div className="grid min-w-0 gap-4">
               {folderList}

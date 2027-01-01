@@ -142,6 +142,8 @@ try {
   await board.click();
   await page.getByRole("button", { name: "New task" }).click();
   await page.getByLabel("Task title").fill("Persist movement");
+  const today = await page.evaluate(() => new Date().toLocaleDateString("sv-SE"));
+  await page.getByLabel("Due date", { exact: true }).fill(today);
   await page.getByRole("button", { name: "Create task" }).click();
   const handle = page.getByRole("button", { name: /^Drag / });
   await handle.waitFor();
@@ -178,6 +180,27 @@ try {
     .getByRole("region", { name: "Backlog" })
     .getByText("Persist movement")
     .waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
+  await page.getByRole("heading", { name: "Project schedule" }).waitFor();
+  await page.getByRole("button", { name: "Sprints", exact: true }).click();
+  await page.getByLabel("Sprint name").fill("Launch sprint");
+  await page.getByLabel("Sprint goal").fill("Test planning");
+  await page.getByLabel("Sprint start").fill(today);
+  await page.getByLabel("Sprint end").fill(today);
+  await page.getByRole("button", { name: "Create sprint" }).click();
+  await page
+    .getByLabel(/^Assign .* to sprint$/)
+    .selectOption({ label: "Launch sprint" }, { timeout: 10000 });
+  await page.getByRole("button", { name: "Return to backlog" }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: "Start sprint" }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Complete sprint" }).click({ timeout: 10000 });
+  await page.getByText("Launch sprint · Velocity 0").waitFor({ timeout: 10000 });
+  await page.getByRole("link", { name: "Calendar", exact: true }).click();
+  for (const mode of ["Daily", "Weekly", "Monthly"]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    await page.getByRole("link", { name: /Persist movement/ }).waitFor({ timeout: 10000 });
+  }
   await page.getByRole("link", { name: "Time Tracking", exact: true }).click();
   const button = (name) => page.getByRole("button", { name, exact: true });
   const work = page.getByLabel("Work project");

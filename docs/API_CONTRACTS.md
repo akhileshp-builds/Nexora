@@ -1,5 +1,9 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 16
+
+See [calendar ranges, task review dates and project sprint commands](PLANNING.md).
+
 ## Implemented in Phase 15
 
 See [report parameters, response fields and access checks](REPORTS.md#api-and-operations).

@@ -302,6 +302,20 @@ export default function Reports({ workspaceId, userId, admin }) {
                 rows={rows}
                 fields={config.fields}
               />
+              {category === 1 &&
+                (data.sprints.length ? (
+                  <Table
+                    title="Sprint velocity"
+                    rows={data.sprints}
+                    fields={["closed", "initial", "total", "velocity", "carry", "progress"]}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {data.filters.member || data.filters.priority || data.filters.status
+                      ? "Clear member, priority and status filters to see team sprint velocity."
+                      : "No sprints closed during this period."}
+                  </p>
+                ))}
               {category === 4 && (
                 <Table title="Time by employee" rows={data.people} fields={config.fields} />
               )}
@@ -317,8 +331,8 @@ export default function Reports({ workspaceId, userId, admin }) {
                 <p className="my-3">
                   Rates use dated completions or recorded review decisions. A dash means no
                   denominator or no matching estimate and work log. Paired hours compare completed
-                  estimates with assignee work through completion. Sprint velocity is unavailable
-                  until sprint data exists.
+                  estimates with assignee work through completion. Sprint velocity counts completed
+                  top-level tasks at sprint close.
                 </p>
                 <Table
                   title="Completions by local date"

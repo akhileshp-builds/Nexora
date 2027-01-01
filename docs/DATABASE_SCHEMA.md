@@ -1,5 +1,9 @@
 # MongoDB logical model
 
+## Phase 16 implementation
+
+Sprint stores workspaceId, projectId, creator, name, goal, planned start and end, state, startedAt, completedAt, initial, total, done and carryTo. A partial unique index on workspaceId, projectId and active state enforces one active sprint. Completion time supports reporting. Task gains sprintId and reviewDate plus sprint/status, deadline and review indexes. See [planning rules](PLANNING.md).
+
 ## Phase 15 implementation
 
 ProjectActivity adds optional taskKey and transition for status changes. Report pipelines use additional task and work-session indexes. The [implemented metric dictionary](REPORTS.md#metric-dictionary) supersedes the proposed metrics below. Historical state reconstruction remains limited by available task records.

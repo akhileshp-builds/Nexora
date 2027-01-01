@@ -182,34 +182,57 @@ export async function scheduledNotifications(workspaceId) {
       });
     });
   if (workspaceId) return;
+  const today = now.toISOString().slice(0, 10);
+  const tomorrow = new Date(+now + 86400000).toISOString().slice(0, 10);
   const tasks = Task.find({
-    due: { $gt: "", $lte: new Date(+now + 86400000).toISOString().slice(0, 10) },
+    $or: [
+      { due: { $gt: "", $lte: tomorrow }, assignee: { $ne: null } },
+      { reviewDate: { $gte: today, $lte: tomorrow }, reviewer: { $ne: null } },
+    ],
     status: { $ne: "Done" },
-    assignee: { $ne: null },
   }).cursor();
-  for await (const t of tasks)
+  for await (const candidate of tasks)
     await mongoose.connection.transaction(async (session) => {
-      const actor = await Membership.findOne({
-        workspaceId: t.workspaceId,
-        userId: t.assignee,
-        status: "active",
+      const t = await Task.findOne({
+        _id: candidate._id,
+        workspaceId: candidate.workspaceId,
+        status: { $ne: "Done" },
       }).session(session);
-      if (!actor) return;
-      try {
-        const { project } = await projectAccess(t.workspaceId, actor, t.projectId, session);
-        if (project.archivedAt) return;
-      } catch (e) {
-        if (e instanceof ApiError) return;
-        throw e;
+      if (!t) return;
+      async function remind(userId, review) {
+        const actor = await Membership.findOne({
+          workspaceId: t.workspaceId,
+          userId,
+          status: "active",
+        }).session(session);
+        if (!actor) return;
+        try {
+          const { project } = await projectAccess(t.workspaceId, actor, t.projectId, session);
+          if (project.archivedAt) return;
+        } catch (e) {
+          if (e instanceof ApiError) return;
+          throw e;
+        }
+        if (review)
+          return notify(session, t.workspaceId, [userId], {
+            eventKey: "review-date:" + t.id + ":" + t.reviewDate,
+            type: "deadline",
+            title: "Upcoming review",
+            projectId: t.projectId,
+            taskId: t._id,
+          });
+        const overdue = t.due < today;
+        await notify(session, t.workspaceId, [t.assignee], {
+          eventKey: "deadline:" + t.id + ":" + t.due + ":" + overdue,
+          type: "deadline",
+          title: overdue ? "Task overdue" : "Upcoming deadline",
+          projectId: t.projectId,
+          taskId: t._id,
+        });
       }
-      const overdue = t.due < now.toISOString().slice(0, 10);
-      await notify(session, t.workspaceId, [t.assignee], {
-        eventKey: "deadline:" + t.id + ":" + t.due + ":" + overdue,
-        type: "deadline",
-        title: overdue ? "Task overdue" : "Upcoming deadline",
-        projectId: t.projectId,
-        taskId: t._id,
-      });
+      if (t.due && t.due <= tomorrow && t.assignee) await remind(t.assignee, false);
+      if (t.reviewDate >= today && t.reviewDate <= tomorrow && t.reviewer)
+        await remind(t.reviewer, true);
     });
   for await (const t of WorkSession.find({
     open: true,

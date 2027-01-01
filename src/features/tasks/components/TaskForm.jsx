@@ -38,6 +38,7 @@ export default function TaskForm({ t, send, name, eligible, userId, lead, tasks,
       reviewer: get("reviewer"),
       start: get("start"),
       due: get("due"),
+      reviewDate: get("reviewDate"),
       hours: get("hours") === null ? null : Number(get("hours")),
       labels: data
         .get("labels")
@@ -147,6 +148,15 @@ export default function TaskForm({ t, send, name, eligible, userId, lead, tasks,
             <input className={control} type="date" name={k} defaultValue={t?.[k] || ""} />
           </label>
         ))}
+        <label>
+          Review date (requires a reviewer)
+          <input
+            className={control}
+            type="date"
+            name="reviewDate"
+            defaultValue={t?.reviewDate || ""}
+          />
+        </label>
         <label>
           Estimated hours
           <input

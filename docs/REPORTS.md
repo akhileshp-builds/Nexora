@@ -33,7 +33,7 @@ Counts are distinct current records unless specified. An empty count is zero. Al
 | Estimated versus actual | Pair each dated-in-period completion having an estimate with that assignee's task-linked intervals starting before completion. Sum the estimate once per matched task and compare with work through completion, including work before the selected window. Missing estimates, no matching log or no assignee exclude that pair. This differs from period hours. |
 | Review acceptance | Count Review → Done events divided by Review → Done plus Review → In Progress events in the period. Repeated decisions count separately. Open reviews and reorder operations do not count. |
 | Reopened tasks | Distinct project and task keys with a Done → To Do transition during the period. Each counts once even with multiple reopenings. |
-| Sprint velocity | Unavailable until sprints and a consistent completed-work unit exist. No proxy is calculated. |
+| Sprint velocity | Top-level tasks in Done at manual sprint close, frozen by project and sprint. See [sprint scope and filtering](PLANNING.md#sprint-decisions). |
 
 New workflow changes write taskKey and transition on the existing project activity record within the task transaction. Older data uses recognized transitions in the existing delimited event string. Unrecognized or unmatched history is excluded. Complex legacy keys containing the separator can be missed.
 

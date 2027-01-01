@@ -1,3 +1,4 @@
+import { sprintCommands } from "../../planning/schemas/planning.schema.js";
 import { z } from "zod";
 import { id } from "../../workspaces/schemas/workspace.schema.js";
 const name = z.string().trim().min(1).max(80);
@@ -19,6 +20,7 @@ const fields = {
   folderId: id.nullable(),
 };
 export const projectCommands = z.discriminatedUnion("action", [
+  ...sprintCommands,
   z.strictObject({ action: z.literal("create"), ...fields }),
   z.strictObject({
     action: z.literal("edit"),

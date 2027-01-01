@@ -1,5 +1,10 @@
 # Nexora changelog
 
+## Phase 16 • Calendar, timeline and agile planning
+
+- Added scoped calendar views, Gantt timelines, review scheduling and reminders.
+- Added sprint planning, task assignment, carryover, frozen velocity reports and exports.
+
 ## Phase 15 • Reports and analytics
 
 - Added eight reporting views, date and scope filters, Recharts visualizations and CSV/XLSX exports.

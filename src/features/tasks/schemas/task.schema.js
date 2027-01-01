@@ -12,6 +12,7 @@ const fields = z
     blocked: z.boolean(),
     start: z.iso.date().nullable(),
     due: z.iso.date().nullable(),
+    reviewDate: z.iso.date().nullable().optional(),
     hours: z.number().min(0).max(100000).nullable(),
     labels: z.array(z.string().trim().min(1).max(40)).max(30),
     parent: id.nullable(),
@@ -29,6 +30,11 @@ const fields = z
   .refine(
     (f) =>
       (!f.start || !f.due || f.start <= f.due) &&
+      (!f.reviewDate ||
+        (f.reviewer &&
+          (!f.start || f.start <= f.reviewDate) &&
+          (!f.due || f.reviewDate <= f.due))) &&
+      new Set(f.dependencies).size === f.dependencies.length &&
       Boolean(f.parent) === (f.type === "Subtask") &&
       (!f.reviewer || f.reviewer !== f.assignee),
   );

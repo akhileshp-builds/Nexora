@@ -62,6 +62,12 @@ export async function taskInTransaction(workspaceId, userId, c, session) {
   let patch = {};
   let key = t?.key;
   if (f) {
+    const reviewDate = f.reviewDate === undefined ? t?.reviewDate : f.reviewDate;
+    check(
+      !reviewDate ||
+        (f.reviewer && (!f.start || reviewDate >= f.start) && (!f.due || reviewDate <= f.due)),
+      "INVALID_REQUEST",
+    );
     check(!f.reviewer || f.reviewer !== f.assignee, "INVALID_REQUEST");
     if (t)
       check(
