@@ -237,6 +237,42 @@ try {
   assert.equal(await page.locator("summary").filter({ hasText: "Completed" }).count(), 2);
   await page.getByLabel("Timesheet period").selectOption("Weekly");
   await page.getByLabel("Timesheet period").selectOption("Monthly");
+  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page
+    .getByRole("table", { name: "Project detail" })
+    .getByText("Launch test")
+    .waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Weekly", exact: true }).click();
+  await page.getByLabel("Report category").selectOption({ label: "Time tracking" });
+  await page.getByRole("table", { name: "Time by employee" }).waitFor({ timeout: 10000 });
+  await page.locator(".recharts-surface").first().waitFor({ timeout: 10000 });
+  for (const ext of ["CSV", "XLSX"]) {
+    const ready = page.waitForEvent("download", { timeout: 15000 });
+    await button("Export " + ext).click();
+    assert.ok((await ready).suggestedFilename().endsWith("." + ext.toLowerCase()));
+  }
+  await page.getByRole("button", { name: "Refresh reports" }).click();
+  await page.getByRole("table", { name: "Time by employee" }).waitFor({ timeout: 10000 });
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: width === 820 ? "dark" : "light" });
+    await page.getByRole("table", { name: "Time by employee" }).waitFor();
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      "Reports must fit the viewport at " + width,
+    );
+  }
+  for (const label of [
+    "Employee performance",
+    "Project performance",
+    "Workload distribution",
+    "Task completion",
+    "Deadlines and overdue",
+    "Review and quality",
+  ]) {
+    await page.getByLabel("Report category").selectOption({ label });
+    await page.getByRole("heading", { name: label, exact: true }).waitFor({ timeout: 5000 });
+  }
   const recipient = await browser.newContext();
   const second = await recipient.newPage();
   const peerEmail = "peer@example.test";

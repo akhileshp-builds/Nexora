@@ -61,9 +61,17 @@ export async function projectAccess(workspaceId, actor, projectId, session) {
     role: lead ? "lead" : grant?.role === "contributor" ? "contributor" : "viewer",
   };
 }
-export const record = (project, actor, event, session) =>
+export const record = (project, actor, event, session, transition) =>
   ProjectActivity.create(
-    [{ workspaceId: project.workspaceId, projectId: project._id, actorId: actor.userId, event }],
+    [
+      {
+        workspaceId: project.workspaceId,
+        projectId: project._id,
+        actorId: actor.userId,
+        event,
+        ...transition,
+      },
+    ],
     { session },
   );
 export async function createProject(workspaceId, actor, fields, session) {

@@ -33,6 +33,8 @@ schema.index({ workspaceId: 1, projectId: 1, key: 1 }, { unique: true });
 schema.index({ workspaceId: 1, projectId: 1, status: 1, position: 1 });
 schema.index({ workspaceId: 1, assignee: 1, status: 1 });
 schema.index({ workspaceId: 1, projectId: 1, title: 1 });
+schema.index({ workspaceId: 1, projectId: 1, assignee: 1, status: 1, priority: 1 });
+schema.index({ workspaceId: 1, projectId: 1, completedAt: 1 });
 const comments = new mongoose.Schema(
   { workspaceId: id, projectId: id, taskId: id, author: id, body: String, mentions: [id] },
   { timestamps: true },

@@ -1,5 +1,9 @@
 # MongoDB logical model
 
+## Phase 15 implementation
+
+ProjectActivity adds optional taskKey and transition for status changes. Report pipelines use additional task and work-session indexes. The [implemented metric dictionary](REPORTS.md#metric-dictionary) supersedes the proposed metrics below. Historical state reconstruction remains limited by available task records.
+
 ## Phase 14 implementation
 
 Library has one unique record per workspaceId, userId and membership generation. Transactional writes serialize through its revision counter and replace repeated references by kind, id and optional link. Bounded arrays store personal star and recent timestamps. Membership joinedAt records invitation acceptance. Task title, project work-session and event time indexes supplement existing scope indexes. Activity reads business records separately from security audit logs. See [discovery limits](DISCOVERY.md).

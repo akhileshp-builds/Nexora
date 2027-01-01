@@ -40,6 +40,8 @@ work.index(
 work.index({ workspaceId: 1, userId: 1, checkInAt: -1 });
 work.index({ workspaceId: 1, pending: 1, projectId: 1 });
 work.index({ workspaceId: 1, projectId: 1, userId: 1 });
+work.index({ workspaceId: 1, projectId: 1, checkInAt: 1 });
+work.index({ workspaceId: 1, taskId: 1, userId: 1 });
 const event = new mongoose.Schema({
   workspaceId: id,
   actorId: id,

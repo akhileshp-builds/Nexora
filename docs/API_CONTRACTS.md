@@ -1,5 +1,9 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 15
+
+See [report parameters, response fields and access checks](REPORTS.md#api-and-operations).
+
 ## Implemented in Phase 14
 
 See [discovery queries and personal navigation commands](DISCOVERY.md#contract).

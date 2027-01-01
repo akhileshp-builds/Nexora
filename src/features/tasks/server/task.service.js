@@ -172,7 +172,15 @@ export async function taskInTransaction(workspaceId, userId, c, session) {
       ).matchedCount,
       "CONFLICT",
     );
-  await record(project, actor, key + " · " + event, session);
+  await record(
+    project,
+    actor,
+    key + " · " + event,
+    session,
+    action === "move" && t.status !== c.status
+      ? { taskKey: key, transition: t.status + " → " + c.status }
+      : undefined,
+  );
   await enqueue(session, t ? "task.updated" : "task.created", workspaceId, "project", projectId);
   if (f?.assignee && f.assignee !== t?.assignee)
     await enqueue(session, "task.assigned", workspaceId, "project", projectId);

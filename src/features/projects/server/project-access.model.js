@@ -39,7 +39,14 @@ export const Milestone = model(
 );
 export const ProjectActivity = model(
   "ProjectActivity",
-  { workspaceId: id, projectId: id, actorId: id, event: String },
+  {
+    workspaceId: id,
+    projectId: id,
+    actorId: id,
+    event: String,
+    taskKey: String,
+    transition: String,
+  },
   [[{ workspaceId: 1, projectId: 1, createdAt: -1 }]],
 );
 export async function prepareProjectIndexes() {

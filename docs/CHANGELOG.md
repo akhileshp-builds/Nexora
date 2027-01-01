@@ -1,5 +1,10 @@
 # Nexora changelog
 
+## Phase 15 • Reports and analytics
+
+- Added eight reporting views, date and scope filters, Recharts visualizations and CSV/XLSX exports.
+- Added scoped aggregation pipelines, indexes and structured task transitions for review reporting.
+
 ## Phase 14 • Navigation and activity
 
 - Added personal stars, bounded recent history, workspace activity and expanded project history.

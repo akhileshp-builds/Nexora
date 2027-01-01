@@ -17,7 +17,11 @@ export function delimited(matrix, delimiter = ",") {
 }
 export async function excel(matrix) {
   const { default: write } = await import("write-excel-file/universal");
-  return write(matrix.map((row) => row.map((value) => ({ value, type: String })))).toBlob();
+  return write(
+    matrix.map((row) =>
+      row.map((value) => ({ value, type: typeof value === "number" ? Number : String })),
+    ),
+  ).toBlob();
 }
 // Reject oversized declared ZIP entries before passing an XLSX to the browser parser.
 function checkArchive(buffer) {

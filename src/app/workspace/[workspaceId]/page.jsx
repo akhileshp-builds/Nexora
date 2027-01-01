@@ -1,3 +1,4 @@
+import Reports from "@/features/reports/components/Reports";
 import { Discovery, LibraryProvider } from "@/features/discovery/components/Library";
 import Resources from "@/features/resources/components/Resources";
 import Notifications, {
@@ -40,7 +41,16 @@ export default async function WorkspacePage({ params, searchParams }) {
   let content;
   const sheetId = id.safeParse(sheet).success ? sheet : "",
     folderId = id.safeParse(folder).success ? folder : "";
-  if (["starred", "recents", "activity"].includes(view))
+  if (view === "reports")
+    content = (
+      <Reports
+        key={workspaceId + user.id}
+        workspaceId={workspaceId}
+        userId={user.id}
+        admin={["admin", "owner"].includes(data.actor.role)}
+      />
+    );
+  else if (["starred", "recents", "activity"].includes(view))
     content = <Discovery view={view} key={view} />;
   else if (view === "resources")
     content = (
