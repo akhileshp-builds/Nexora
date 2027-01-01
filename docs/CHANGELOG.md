@@ -1,5 +1,10 @@
 # Nexora changelog
 
+## Phase 11 • Group and project chat
+
+- Extended the existing chat service with group roles, project membership synchronization, join boundaries, receipts, mentions, shared pins and message-to-task conversion.
+- Added private R2 file handling, a quarantine worker and access, concurrency and browser tests. See [group chat](GROUP_CHAT.md).
+
 ## Phase 10 • Contacts and personal chat
 
 - Added exact-email contact requests, explicit acceptance, revocation and isolated direct conversations.

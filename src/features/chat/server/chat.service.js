@@ -7,7 +7,12 @@ import { User } from "../../identity/server/models/user.model.js";
 import { ConversationGrant } from "../../realtime/server/outbox.model.js";
 import { enqueue } from "../../realtime/server/outbox.service.js";
 import { ApiError } from "../../../server/http/errors.js";
-import { Direct, Message, Pulse } from "./chat.model.js";
+import { Project } from "../../projects/server/project.model.js";
+import { ProjectMembership } from "../../projects/server/project-access.model.js";
+import { createGroup, manageGroup, syncProject } from "./rooms.js";
+import { taskInTransaction } from "../../tasks/server/task.service.js";
+import { taskCommands } from "../../tasks/schemas/task.schema.js";
+import { Direct, Message, Pulse, ChatFile } from "./chat.model.js";
 const check = (ok, code = "NOT_FOUND") => {
   if (!ok) throw new ApiError(code);
 };
@@ -26,19 +31,41 @@ function publicMessage(m) {
     body: m.body,
     createdAt: m.createdAt,
     replyTo: m.replyTo,
+    mentions: m.mentions,
+    attachment: m.attachment,
+    pinned: m.pinned,
     deletedAt: m.deletedAt,
     editedAt: m.editedAt,
     reactions: m.reactions,
     version: m.version,
   };
 }
-async function authorized(actor, id, session, states = ["accepted"]) {
+export const baseline = (row, id) => mine(row, String(id))?.baseline ?? row.baseline;
+export async function authorized(actor, id, session, states = ["accepted"]) {
   const row = await Direct.findOne({
     ...audience(actor.workspaceId, actor),
     _id: id,
     state: { $in: states },
   }).session(session);
   check(row);
+  if (row.kind === "project") {
+    check(
+      await Project.exists({
+        _id: row.projectId,
+        workspaceId: row.workspaceId,
+        archivedAt: null,
+      }).session(session),
+    );
+    check(
+      await ProjectMembership.exists({
+        workspaceId: row.workspaceId,
+        projectId: row.projectId,
+        userId: actor.userId,
+        generation: actor.generation,
+      }).session(session),
+    );
+  }
+  if (row.kind) return row;
   const peer = other(row, String(actor.userId));
   check(
     await Membership.exists({
@@ -135,6 +162,25 @@ export async function chatWrite(workspaceId, userId, c) {
       await request(actor, c.email, session);
       return { accepted: true };
     }
+    if (c.action === "group") return createGroup(actor, c, session);
+    if (c.action === "project") {
+      const project = await Project.findOne({
+        workspaceId,
+        _id: c.projectId,
+        archivedAt: null,
+      }).session(session);
+      check(
+        project &&
+          (await ProjectMembership.exists({
+            workspaceId,
+            userId,
+            projectId: c.projectId,
+            generation: actor.generation,
+          }).session(session)),
+      );
+      const channel = await syncProject(project, session);
+      return { id: channel.id };
+    }
     const decision = ["accept", "reject", "cancel", "remove"].includes(c.action);
     const row = await authorized(
       actor,
@@ -143,10 +189,16 @@ export async function chatWrite(workspaceId, userId, c) {
       decision ? ["accepted", "pending"] : ["accepted"],
     );
     if (decision) {
+      check(!row.kind);
       await decide(row, userId, c, session);
       return {};
     }
     const me = mine(row, userId);
+    const floor = baseline(row, userId);
+    if (["add", "kick", "transfer", "promote", "demote", "leave", "profile"].includes(c.action))
+      return manageGroup(row, actor, c, session);
+    if (row.kind === "project" && (me.role === "viewer" || actor.role === "viewer"))
+      check(["preference", "receipt"].includes(c.action), "FORBIDDEN");
     const notify = (type) => enqueue(session, type, workspaceId, "conversation", row._id);
     if (c.action === "preference") {
       me[c.key] = c.value;
@@ -156,30 +208,79 @@ export async function chatWrite(workspaceId, userId, c) {
     if (c.action === "send") {
       const key = { ...scope(row), senderId: userId, clientId: c.clientId };
       const digest = createHash("sha256")
-        .update(JSON.stringify([c.body, c.replyTo]))
+        .update(
+          JSON.stringify(
+            c.mentions?.length || c.attachment
+              ? [c.body, c.replyTo, c.mentions || [], c.attachment]
+              : [c.body, c.replyTo],
+          ),
+        )
         .digest("hex");
       const previous = await Message.findOne(key).session(session);
       if (previous) {
-        check(previous.seq > row.baseline && previous.digest === digest, "CONFLICT");
+        check(previous.seq > floor && previous.digest === digest, "CONFLICT");
         return publicMessage(previous);
       }
       if (c.replyTo)
         check(
-          c.replyTo > row.baseline &&
+          c.replyTo > floor &&
             (await Message.exists({ ...scope(row), seq: c.replyTo, deletedAt: null }).session(
               session,
             )),
         );
+      if (c.mentions?.length) {
+        const unique = new Set(c.mentions);
+        check(
+          unique.size === c.mentions.length &&
+            !unique.has(userId) &&
+            c.mentions.every((id) => mine(row, id)),
+          "INVALID_REQUEST",
+        );
+        const eligible = await Membership.find({
+          workspaceId,
+          status: "active",
+          userId: { $in: c.mentions },
+        }).session(session);
+        check(
+          eligible.length === unique.size &&
+            eligible.every((m) => mine(row, String(m.userId)).generation === m.generation),
+        );
+      }
       row.lastSeq++;
+      if (c.attachment)
+        check(
+          await ChatFile.findOneAndUpdate(
+            {
+              ...scope(row),
+              _id: c.attachment,
+              uploader: userId,
+              purpose: "attachment",
+              seq: null,
+              status: { $ne: "blocked" },
+            },
+            { $set: { seq: row.lastSeq } },
+            { session },
+          ),
+        );
       await row.save({ session });
       const [msg] = await Message.create(
-        [{ ...key, seq: row.lastSeq, digest, body: c.body, replyTo: c.replyTo }],
+        [
+          {
+            ...key,
+            seq: row.lastSeq,
+            digest,
+            body: c.body,
+            replyTo: c.replyTo,
+            mentions: c.mentions,
+            attachment: c.attachment,
+          },
+        ],
         { session },
       );
       await notify("message.created");
       return publicMessage(msg);
     }
-    check(c.seq > row.baseline && c.seq <= row.lastSeq, "INVALID_REQUEST");
+    check(c.seq > floor && c.seq <= row.lastSeq, "INVALID_REQUEST");
     const msg = await Message.findOne({ ...scope(row), seq: c.seq }).session(session);
     check(msg);
     if (c.action === "receipt") {
@@ -193,7 +294,43 @@ export async function chatWrite(workspaceId, userId, c) {
       return {};
     }
     check(!msg.deletedAt, "CONFLICT");
-    if (c.action === "react") {
+    if (c.action === "convert") {
+      check(
+        c.version === msg.version && !msg.converted.some((p) => String(p) === c.projectId),
+        "CONFLICT",
+      );
+      check(row.kind !== "project" || String(row.projectId) === c.projectId, "FORBIDDEN");
+      const command = taskCommands.parse({
+        action: "create",
+        projectId: c.projectId,
+        fields: {
+          title: c.title,
+          description: msg.body,
+          type: "Task",
+          priority: "Medium",
+          blocked: false,
+          start: null,
+          due: null,
+          hours: null,
+          labels: [],
+          attachments: [],
+          dependencies: [],
+          parent: null,
+          reviewer: null,
+          assignee: null,
+        },
+      });
+      const result = await taskInTransaction(workspaceId, userId, command, session);
+      msg.converted.push(c.projectId);
+      await msg.save({ session });
+      return result;
+    }
+    if (c.action === "pin") {
+      check(row.kind && ["owner", "admin"].includes(me.role), "FORBIDDEN");
+      check(msg.version === c.version, "CONFLICT");
+      msg.pinned = c.value;
+      msg.version++;
+    } else if (c.action === "react") {
       msg.reactions = msg.reactions.filter((r) => String(r.userId) !== userId);
       if (c.emoji) msg.reactions.push({ userId, emoji: c.emoji });
     } else {
@@ -210,6 +347,9 @@ export async function chatWrite(workspaceId, userId, c) {
         msg.deletedAt = new Date();
         msg.body = "";
         msg.reactions = [];
+        msg.mentions = [];
+        msg.pinned = false;
+        msg.attachment = undefined;
         msg.replyTo = undefined;
       }
       msg.version++;
@@ -224,7 +364,8 @@ export async function history(workspaceId, userId, q) {
   await prepare();
   const actor = await membership(workspaceId, userId);
   const row = await authorized(actor, q.conversationId, null);
-  const query = { ...scope(row), seq: { $gt: row.baseline, $lte: row.lastSeq } };
+  const floor = baseline(row, userId);
+  const query = { ...scope(row), seq: { $gt: floor, $lte: row.lastSeq } };
   if (q.before) query.seq.$lt = q.before;
   if (q.search) query.body = { $regex: RegExp.escape(q.search), $options: "i" };
   const messages = await Message.find(query).sort({ seq: -1 }).limit(31).lean();
@@ -233,17 +374,47 @@ export async function history(workspaceId, userId, q) {
   const items = messages.reverse().map(publicMessage);
   const refs = await Message.find({
     ...scope(row),
-    seq: { $gt: row.baseline, $in: items.map((m) => m.replyTo).filter(Boolean) },
+    seq: { $gt: floor, $in: items.map((m) => m.replyTo).filter(Boolean) },
   })
     .select("body seq deletedAt")
     .lean();
+  const files = await ChatFile.find({
+    ...scope(row),
+    _id: { $in: items.map((m) => m.attachment).filter(Boolean) },
+    seq: { $gt: floor },
+  })
+    .select("status name size")
+    .lean();
+  const pinned = await Message.find({
+    ...scope(row),
+    seq: { $gt: floor },
+    deletedAt: null,
+    pinned: true,
+  })
+    .select("body seq version")
+    .sort({ seq: -1 })
+    .lean();
   return {
+    pinned,
+    receipts: row.kind
+      ? row.people
+          .filter((p) => String(p.userId) !== userId)
+          .map((p) => ({
+            userId: p.userId,
+            read: p.read,
+            delivered: p.delivered,
+            baseline: p.baseline,
+          }))
+      : [],
     items: items.map((m) => ({
       ...m,
+      file: files.find((f) => String(f._id) === String(m.attachment)),
       reply: refs.find((r) => r.seq === m.replyTo)?.body?.slice(0, 120),
     })),
     before: more ? items[0].seq : null,
-    peer: { read: other(row, userId).read, delivered: other(row, userId).delivered },
+    peer: row.kind
+      ? {}
+      : { read: other(row, userId).read, delivered: other(row, userId).delivered },
   };
 }
 
@@ -254,7 +425,7 @@ export async function contacts(workspaceId, userId) {
     ...audience(workspaceId, actor),
     state: { $in: ["pending", "accepted"] },
   }).lean();
-  const ids = rows.map((r) => other(r, userId).userId);
+  const ids = rows.flatMap((r) => r.people.map((p) => p.userId));
   const [members, users, pulses] = await Promise.all([
     Membership.find({ workspaceId, userId: { $in: ids }, status: "active" }).lean(),
     User.find({ _id: { $in: ids }, status: "active" })
@@ -262,7 +433,9 @@ export async function contacts(workspaceId, userId) {
       .lean(),
     Pulse.find({ workspaceId, userId: { $in: ids } }).lean(),
   ]);
-  const active = rows.filter((row) => row.state === "accepted" && row.lastSeq > row.baseline);
+  const active = rows.filter(
+    (row) => row.state === "accepted" && row.lastSeq > baseline(row, userId),
+  );
   const [previews, counts] = active.length
     ? await Promise.all([
         Message.find({
@@ -276,7 +449,7 @@ export async function contacts(workspaceId, userId) {
               deletedAt: null,
               $or: active.map((r) => ({
                 conversationId: r._id,
-                senderId: other(r, userId).userId,
+                senderId: { $ne: actor.userId },
                 seq: { $gt: mine(r, userId).read, $lte: r.lastSeq },
               })),
             },
@@ -287,8 +460,47 @@ export async function contacts(workspaceId, userId) {
     : [[], []];
   const latestById = new Map(previews.map((m) => [String(m.conversationId), m]));
   const unreadById = new Map(counts.map((m) => [String(m._id), m.count]));
+  const images = await ChatFile.find({
+    workspaceId,
+    purpose: "image",
+    _id: { $in: rows.map((r) => r.image).filter(Boolean) },
+  })
+    .select("status")
+    .lean();
   const result = [];
   for (const row of rows) {
+    if (row.kind) {
+      const me = mine(row, userId);
+      const people = row.people.map((p) => {
+        const member = members.find(
+          (m) => String(m.userId) === String(p.userId) && m.generation === p.generation,
+        );
+        const name = member && users.find((u) => String(u._id) === String(p.userId))?.displayName;
+        return { id: p.userId, name: name || "Unavailable", role: p.role, active: Boolean(name) };
+      });
+      const latest = latestById.get(String(row._id));
+      result.push({
+        id: row._id,
+        kind: row.kind,
+        projectId: row.projectId,
+        name: row.name,
+        description: row.description,
+        image: row.image,
+        imageStatus: images.find((i) => String(i._id) === String(row.image))?.status,
+        state: "accepted",
+        version: row.version,
+        role: me.role,
+        readOnly: row.kind === "project" && (actor.role === "viewer" || me.role === "viewer"),
+        people,
+        pinned: me.pinned,
+        muted: me.muted,
+        read: me.read,
+        delivered: me.delivered,
+        unread: unreadById.get(String(row._id)) || 0,
+        latest: latest ? publicMessage(latest) : null,
+      });
+      continue;
+    }
     const peer = other(row, userId),
       me = mine(row, userId),
       id = String(peer.userId);

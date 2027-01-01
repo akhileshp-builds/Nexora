@@ -1,6 +1,7 @@
 import "server-only";
 import { projectTasks } from "../../tasks/server/task.repository.js";
 import { enqueue } from "../../realtime/server/outbox.service.js";
+import { syncProject } from "../../chat/server/rooms.js";
 import mongoose from "mongoose";
 import { Project } from "./project.model.js";
 import { ProjectMembership, Folder, Milestone, ProjectActivity } from "./project-access.model.js";
@@ -117,6 +118,7 @@ export async function createProject(workspaceId, actor, fields, session) {
     ],
     { session },
   );
+  await syncProject(project, session);
   await record(project, actor, "created", session);
   if (project.visibility === "workspace")
     await enqueue(session, "project.updated", workspaceId, "workspace");
@@ -353,6 +355,8 @@ export async function executeProject(workspaceId, userId, command) {
       await enqueue(session, "project.updated", workspaceId, "workspace");
     project.version++;
     await project.save({ session });
+    if (["edit", "member", "archive", "restore"].includes(command.action))
+      await syncProject(project, session);
     await record(project, actor, command.action, session);
     await AuditLog.create(
       [{ workspaceId, actorId: userId, event: "project." + command.action, targetId: project._id }],

@@ -1,4 +1,5 @@
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { chromium } from "@playwright/test";
@@ -14,7 +15,14 @@ const origin = "http://127.0.0.1:3291";
 const uri = db.getUri("nexora_test");
 const app = spawn(
   process.execPath,
-  ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3291"],
+  [
+    fileURLToPath(import.meta.resolve("next/dist/bin/next")),
+    "start",
+    "-H",
+    "127.0.0.1",
+    "-p",
+    "3291",
+  ],
   {
     stdio: "inherit",
     env: {
@@ -77,7 +85,10 @@ try {
     if (width < 1280)
       await page.getByRole("button", { name: "Notifications", exact: true }).click();
     await page.getByRole("tab", { name: "Messages" }).click();
-    await page.getByText("No messages yet").waitFor();
+    await page
+      .getByRole("tabpanel", { name: "Messages" })
+      .getByRole("link", { name: /Launch test/ })
+      .waitFor({ timeout: 15000 });
     if (width < 1280) await page.keyboard.press("Escape");
   }
   await page.getByRole("button", { name: "Open navigation" }).click();
@@ -235,6 +246,26 @@ try {
   await second.getByLabel("Message", { exact: true }).fill("Received from peer");
   await second.getByRole("button", { name: "Send message" }).click();
   await page.getByRole("log").getByText("Received from peer").waitFor({ timeout: 15000 });
+  await page.bringToFront();
+  await button("New group").click();
+  const groupDialog = page.getByRole("dialog");
+  await groupDialog.getByLabel("Group name").fill("Launch circle");
+  await groupDialog.getByLabel("Chat Peer").check();
+  await groupDialog.getByRole("button", { name: "Create group" }).click();
+  await page.getByRole("heading", { name: "Launch circle" }).waitFor({ timeout: 15000 });
+  await page.getByLabel("Message", { exact: true }).fill("Studio launch");
+  await button("Send message").click();
+  await second.bringToFront();
+  await second.getByRole("button", { name: /Launch circle/ }).click({ timeout: 15000 });
+  await second.getByRole("log").getByText("Studio launch").waitFor({ timeout: 15000 });
+  await page.bringToFront();
+  await button("Pin message").click();
+  await page.getByText(/Pinned messages/).waitFor();
+  await page.getByRole("button", { name: /Launch test.*project/i }).click();
+  await page.getByRole("heading", { name: "Launch test", exact: true }).waitFor();
+  await page.getByLabel("Message", { exact: true }).fill("Project handoff");
+  await button("Send message").click();
+  await page.getByRole("log").getByText("Project handoff").waitFor();
   await recipient.close();
   await page.bringToFront();
   await page.getByRole("link", { name: "Admin", exact: true }).click();

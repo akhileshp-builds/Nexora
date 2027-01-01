@@ -108,6 +108,7 @@ function folderPath(folder, folders) {
   }
   return names.join(" / ");
 }
+import ProjectChat from "@/features/chat/components/ProjectChat";
 import TaskPanel from "@/features/tasks/components/TaskPanel";
 export default function ProjectConsole({
   initialTask,
@@ -347,7 +348,7 @@ export default function ProjectConsole({
               )}
             </Card>
           ) : tab === "Project Chat" ? (
-            <p>Project chat is coming soon.</p>
+            <ProjectChat projectId={project._id} />
           ) : (
             <TaskPanel
               key={tab}

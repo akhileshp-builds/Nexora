@@ -29,10 +29,14 @@ export function withApi(handler, { status = 200 } = {}) {
           }
         });
       }
-      response =
-        status === 204
-          ? new Response(null, { status, headers })
-          : Response.json({ data, meta }, { status, headers });
+      if (data instanceof Response) {
+        data.headers.set("X-Request-Id", requestId);
+        response = data;
+      } else
+        response =
+          status === 204
+            ? new Response(null, { status, headers })
+            : Response.json({ data, meta }, { status, headers });
     } catch (cause) {
       const { code, message, fields, status } =
         cause instanceof ApiError ? cause : new ApiError("INTERNAL");

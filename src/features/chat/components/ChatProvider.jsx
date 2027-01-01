@@ -18,7 +18,7 @@ function sortContacts(a, b) {
     a.name.localeCompare(b.name)
   );
 }
-export function ChatProvider({ workspaceId, userId, children }) {
+export function ChatProvider({ workspaceId, userId, projects, children }) {
   const url = "/api/v1/workspaces/" + workspaceId + "/chat";
   const bus = usePresenceBus(),
     live = useConnectionState() === "connected";
@@ -62,7 +62,7 @@ export function ChatProvider({ workspaceId, userId, children }) {
       setError("");
       setRows(result.data.sort(sortContacts));
       for (const r of result.data) {
-        if (r.latest && r.latest.senderId === r.peerId && r.delivered < r.latest.seq) {
+        if (r.latest && r.latest.senderId !== userId && r.delivered < r.latest.seq) {
           void post({
             action: "receipt",
             conversationId: r.id,
@@ -74,7 +74,7 @@ export function ChatProvider({ workspaceId, userId, children }) {
     } catch {
       if (n === seq.current) setError("Connection interrupted. Retrying…");
     }
-  }, [post, url]);
+  }, [post, url, userId]);
   useRecovery(load);
   useSubscription("contact.requested", load);
   useSubscription("contact.updated", load);
@@ -111,6 +111,7 @@ export function ChatProvider({ workspaceId, userId, children }) {
     void post({ action: "pulse", status: data.status, typing: data.typing }).catch(() => {});
   }, [bus, post]);
   function typing(row, active) {
+    if (row.kind) return;
     clearTimeout(timer.current);
     const stop = () => {
       local.current = { status: local.current.status, typing: null };
@@ -174,7 +175,21 @@ export function ChatProvider({ workspaceId, userId, children }) {
     });
   return (
     <Context.Provider
-      value={{ now, rows, contacts, userId, url, error, load, post, status, change, typing, live }}
+      value={{
+        projects,
+        now,
+        rows,
+        contacts,
+        userId,
+        url,
+        error,
+        load,
+        post,
+        status,
+        change,
+        typing,
+        live,
+      }}
     >
       {children}
     </Context.Provider>
@@ -191,7 +206,7 @@ export function Summary({ row }) {
   return (
     <div className="flex min-w-0 items-center gap-2 py-2 text-left">
       <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-accent font-semibold text-primary">
-        {row.name.slice(0, 1).toUpperCase()}
+        {row.kind === "project" ? "#" : row.name.slice(0, 1).toUpperCase()}
         <span
           title={row.status}
           className={
@@ -208,6 +223,7 @@ export function Summary({ row }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
           <strong className="truncate">{row.name}</strong>
+          {row.kind && <span className="text-xs text-muted-foreground capitalize">{row.kind}</span>}
           {row.pinned && <Pin size={13} />}
           {row.muted && <BellOff size={13} />}
         </div>

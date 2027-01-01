@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef, useCallback } from "react";
+import { RoomDialog, Avatar, TextLinks, Convert, uploadFile } from "./Rooms";
 import { ArrowLeft, Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useRecovery, useSubscription } from "@/features/realtime/client/RealtimeProvider";
@@ -21,6 +22,13 @@ export default function Thread({ row, back }) {
     stick = useRef(true),
     composer = useRef(),
     ack = useRef(0);
+  const [pins, setPins] = useState([]),
+    [receipts, setReceipts] = useState([]),
+    [mentions, mention] = useState([]),
+    [file, attach] = useState(null),
+    [uploading, upload] = useState(false);
+  const name = (id) => row.people?.find((p) => p.id === id)?.name || "Former member";
+  const moderator = ["owner", "admin"].includes(row.role) && !row.readOnly;
   const id = row.id;
   const newest = useRef(0);
   const refresh = useCallback(
@@ -40,6 +48,8 @@ export default function Thread({ row, back }) {
         const data = result.data;
         report((previous) => (previous.startsWith("Connection interrupted") ? "" : previous));
         setPeer(data.peer);
+        setPins(data.pinned);
+        setReceipts(data.receipts);
         const gap = !older && newest.current && data.items[0]?.seq > newest.current + 1;
         if (!older) newest.current = data.items.at(-1)?.seq || 0;
         setItems((old) => {
@@ -134,7 +144,7 @@ export default function Thread({ row, back }) {
   }
   async function submit(e) {
     e.preventDefault();
-    if (!draft.trim()) return;
+    if (uploading || (!draft.trim() && !file)) return;
     typing(row, false);
     if (edit) {
       if (!(await action({ action: "edit", seq: edit.seq, version: edit.version, body: draft })))
@@ -149,30 +159,40 @@ export default function Thread({ row, back }) {
       }
       void send({
         action: "send",
-        body: draft,
+        body: draft.trim() || file.name,
+        attachment: file?.id,
+        mentions,
         clientId: crypto.randomUUID(),
         replyTo: reply?.seq,
       });
       setReply(null);
+      attach(null);
+      mention([]);
     }
     write("");
   }
   return (
     <div className="flex h-[min(72dvh,48rem)] min-h-96 min-w-0 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b p-3">
-        <button aria-label="Back to conversations" onClick={back} className="p-2 lg:hidden">
-          <ArrowLeft size={17} />
-        </button>
+        {back && (
+          <button aria-label="Back to conversations" onClick={back} className="p-2 lg:hidden">
+            <ArrowLeft size={17} />
+          </button>
+        )}
+        <Avatar room={row} />
         <div className="mr-auto min-w-0">
           <h2 className="font-semibold wrap-anywhere">{row.name}</h2>
           <p className="text-xs text-muted-foreground">
-            {row.typing
-              ? "Typing…"
-              : row.status === "offline" && row.lastSeen
-                ? "Last seen " + new Date(row.lastSeen).toLocaleString()
-                : row.status}
+            {row.kind
+              ? row.description || row.kind + " channel"
+              : row.typing
+                ? "Typing…"
+                : row.status === "offline" && row.lastSeen
+                  ? "Last seen " + new Date(row.lastSeen).toLocaleString()
+                  : row.status}
           </p>
         </div>
+        {row.kind && <RoomDialog room={row} />}
         {["pinned", "muted"].map((key) => (
           <button
             className="rounded-lg border p-2 text-xs"
@@ -197,6 +217,26 @@ export default function Thread({ row, back }) {
           }}
         />
       </header>
+      {pins.length > 0 && (
+        <details className="max-h-32 overflow-auto border-b p-2">
+          <summary className="cursor-pointer text-primary">Pinned messages ({pins.length})</summary>
+          {pins.map((p) => (
+            <p key={p.seq} className="border-t p-2 wrap-anywhere">
+              <TextLinks body={p.body} />
+              {moderator && (
+                <button
+                  className="ml-2 text-primary"
+                  onClick={() =>
+                    action({ action: "pin", seq: p.seq, version: p.version, value: false })
+                  }
+                >
+                  Unpin
+                </button>
+              )}
+            </p>
+          ))}
+        </details>
+      )}
       <div
         ref={list}
         onScroll={(e) => {
@@ -233,22 +273,71 @@ export default function Thread({ row, back }) {
                 (own ? "ml-auto bg-accent" : "bg-muted")
               }
             >
+              {row.kind && <strong className="text-xs">{own ? "You" : name(m.senderId)}</strong>}
+              {m.mentions?.map((id) => (
+                <span key={id} className="ml-1 rounded bg-card px-1 text-xs text-primary">
+                  @{name(id)}
+                </span>
+              ))}
               {m.replyTo && (
                 <blockquote className="mb-1 border-l-2 border-primary pl-2 text-xs">
                   {m.reply || "Deleted message"}
                 </blockquote>
               )}
-              <p className="whitespace-pre-wrap">{m.deletedAt ? "Message deleted" : m.body}</p>
+              <p className="whitespace-pre-wrap">
+                {m.deletedAt ? "Message deleted" : <TextLinks body={m.body} />}
+              </p>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {m.file &&
+                  (m.file.status === "clean" ? (
+                    <a className="underline" href={url + "/files?id=" + m.file._id}>
+                      {m.file.name} · Download
+                    </a>
+                  ) : (
+                    <span>
+                      {m.file.name} · {m.file.status === "blocked" ? "Blocked" : "Awaiting scan"}
+                    </span>
+                  ))}
                 <time>{new Date(m.createdAt).toLocaleString()}</time>
                 {m.editedAt && "Edited"}
-                {own && (
-                  <span>
-                    {peer.read >= m.seq ? "Read" : peer.delivered >= m.seq ? "Delivered" : "Sent"}
-                  </span>
+                {row.kind ? (
+                  <details>
+                    <summary className="cursor-pointer">
+                      Read by {receipts.filter((p) => p.baseline < m.seq && p.read >= m.seq).length}
+                    </summary>
+                    {receipts
+                      .filter((p) => p.baseline < m.seq)
+                      .map((p) => (
+                        <div key={p.userId}>
+                          {name(p.userId)} ·{" "}
+                          {p.read >= m.seq ? "Read" : p.delivered >= m.seq ? "Delivered" : "Sent"}
+                        </div>
+                      ))}
+                  </details>
+                ) : (
+                  own && (
+                    <span>
+                      {peer.read >= m.seq ? "Read" : peer.delivered >= m.seq ? "Delivered" : "Sent"}
+                    </span>
+                  )
                 )}
-                {!m.deletedAt && (
+                {!m.deletedAt && !row.readOnly && (
                   <>
+                    <Convert row={row} message={m} />
+                    {moderator && (
+                      <button
+                        onClick={() =>
+                          action({
+                            action: "pin",
+                            seq: m.seq,
+                            value: !m.pinned,
+                            version: m.version,
+                          })
+                        }
+                      >
+                        {m.pinned ? "Unpin" : "Pin message"}
+                      </button>
+                    )}
                     <button
                       className="hover:underline"
                       onClick={() => {
@@ -351,34 +440,95 @@ export default function Thread({ row, back }) {
           </button>
         </div>
       )}
-      <form onSubmit={submit} className="flex items-end gap-2 border-t p-3">
-        <textarea
-          rows={2}
-          maxLength={4000}
-          ref={composer}
-          aria-label="Message"
-          placeholder="Write a message…"
-          className="min-w-0 grow resize-none rounded-lg border bg-background p-2"
-          value={draft}
-          onChange={(e) => {
-            write(e.target.value);
-            typing(row, !!e.target.value);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              e.currentTarget.form.requestSubmit();
-            }
-          }}
-        />
-        <Button
-          disabled={!draft.trim()}
-          type="submit"
-          aria-label={edit ? "Save edit" : "Send message"}
-        >
-          <Send size={16} />
-        </Button>
-      </form>
+      {row.readOnly ? (
+        <p className="border-t p-3">Read-only project channel</p>
+      ) : (
+        <>
+          {!edit && (
+            <div className="flex flex-wrap items-center gap-3 px-3 text-xs">
+              <label className="cursor-pointer rounded-lg border p-2 focus-within:ring-2">
+                {uploading ? "Uploading…" : "Attach file"}
+                <input
+                  className="sr-only"
+                  type="file"
+                  disabled={uploading}
+                  accept=".pdf,.png,.jpg,.jpeg,.txt"
+                  onChange={async (e) => {
+                    const selected = e.target.files[0];
+                    e.target.value = "";
+                    if (!selected) return;
+                    report("");
+                    upload(true);
+                    try {
+                      attach(await uploadFile(url, id, selected));
+                    } catch (err) {
+                      report(err.message);
+                    } finally {
+                      upload(false);
+                    }
+                  }}
+                />
+              </label>
+              {file ? (
+                <button onClick={() => attach(null)}>{file.name} ×</button>
+              ) : (
+                <span>PDF, PNG, JPEG or TXT · 4 MiB</span>
+              )}
+              {row.kind && (
+                <details className="max-h-28 overflow-auto">
+                  <summary className="cursor-pointer">@ Mention ({mentions.length})</summary>
+                  {row.people
+                    .filter((p) => p.active && p.id !== userId)
+                    .map((p) => (
+                      <label key={p.id} className="block p-1">
+                        <input
+                          type="checkbox"
+                          checked={mentions.includes(p.id)}
+                          onChange={(e) =>
+                            mention(
+                              e.target.checked
+                                ? [...mentions, p.id]
+                                : mentions.filter((i) => i !== p.id),
+                            )
+                          }
+                        />{" "}
+                        {p.name}
+                      </label>
+                    ))}
+                </details>
+              )}
+            </div>
+          )}
+          <form onSubmit={submit} className="flex items-end gap-2 border-t p-3">
+            <textarea
+              rows={2}
+              maxLength={4000}
+              ref={composer}
+              aria-label="Message"
+              placeholder="Write a message…"
+              className="min-w-0 grow resize-none rounded-lg border bg-background p-2"
+              value={draft}
+              onChange={(e) => {
+                write(e.target.value);
+                typing(row, !!e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.form.requestSubmit();
+                }
+              }}
+            />
+            <Button
+              disabled={uploading || (!draft.trim() && (!file || !!edit))}
+              type="submit"
+              aria-label={edit ? "Save edit" : "Send message"}
+            >
+              <Send size={16} />
+            </Button>
+          </form>
+        </>
+      )}
     </div>
   );
 }

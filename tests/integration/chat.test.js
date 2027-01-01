@@ -12,6 +12,11 @@ import { Direct, Message } from "@/features/chat/server/chat.model";
 import { tokenParams } from "@/features/realtime/server/access.service";
 import { chatCommand } from "@/features/chat/schemas/chat.schema";
 import { Outbox } from "@/features/realtime/server/outbox.model";
+import { executeProject } from "@/features/projects/server/project.service";
+import { Task } from "@/features/tasks/server/task.model";
+import { ChatFile } from "@/features/chat/server/chat.model";
+import { upload, download } from "@/features/chat/server/file.service";
+import { inspect, limitBytes } from "@/features/chat/server/storage";
 let db, w, a, b, admin, foreign;
 const post = (user, c) => chatWrite(w, user, chatCommand.parse(c));
 const list = (user) => contacts(w, user);
@@ -120,4 +125,129 @@ it("suppresses discovery, gates contact transitions and isolates one persistent 
   await act(b, "accept", 8);
   expect(await Direct.countDocuments()).toBe(1);
   expect((await read()).items).toEqual([]);
+}, 30000);
+
+async function connectContact(id, email) {
+  await request(email);
+  const incoming = (await list(id)).find((r) => r.state === "incoming");
+  if (incoming)
+    await post(id, {
+      conversationId: String(incoming.id),
+      action: "accept",
+      version: incoming.version,
+    });
+}
+it("manages rooms, join boundaries, moderation, receipts, transfers and private attachments", async () => {
+  await connectContact(b, "bob@example.test");
+  const create = { action: "group", members: [b], name: "Studio", description: "Project launch" };
+  await expect(post(a, { ...create, members: [admin] })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  const { id: conversationId } = await post(a, create);
+  const run = (user, action, fields = {}) => post(user, { action, conversationId, ...fields });
+  const send = (body, extras = {}) =>
+    run(a, "send", { body, clientId: crypto.randomUUID(), ...extras });
+  const read = (user) => history(w, user, { conversationId });
+  await expect(read(admin)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(run(a, "leave", { version: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(run(b, "kick", { userId: a, version: 1 })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  const raw = Buffer.from("Project notes");
+  const fake = async () => raw;
+  const details = { conversationId, name: "../team notes.txt", purpose: "attachment" };
+  const file = await upload(
+    w,
+    a,
+    details,
+    new Response(raw, { headers: { "Content-Type": "text/plain" } }),
+    async () => {},
+  );
+  expect(file.name).toBe("team_notes.txt");
+  expect(() => inspect(raw, "notes.png", "image/png", "attachment")).toThrow();
+  expect(() =>
+    inspect(Buffer.alloc(limitBytes + 1), "big.txt", "text/plain", "attachment"),
+  ).toThrow();
+  await expect(upload(w, admin, details, new Response(raw), async () => {})).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+  const first = await send("Agenda", { mentions: [b], attachment: file.id });
+  await expect(download(w, b, file.id, fake)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await ChatFile.updateOne({ _id: file.id }, { $set: { status: "clean" } });
+  expect(await (await download(w, b, file.id, fake)).text()).toBe("Project notes");
+  await expect(download(w, b, file.id, async () => Buffer.from("changed"))).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+  });
+  await expect(download(w, admin, file.id, fake)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await run(b, "receipt", { seq: first.seq, read: true });
+  expect((await read(a)).receipts[0].read).toBe(first.seq);
+  await run(a, "pin", { seq: first.seq, version: 1, value: true });
+  expect((await read(b)).pinned).toHaveLength(1);
+  await connectContact(admin, "admin@example.test");
+  const race = await Promise.allSettled(
+    [1, 2].map(() => run(a, "add", { version: 1, userId: admin })),
+  );
+  expect(race.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(race.find((r) => r.status === "rejected").reason.code).toBe("CONFLICT");
+  expect((await read(admin)).items).toHaveLength(0);
+  expect((await read(admin)).pinned).toHaveLength(0);
+  await expect(download(w, admin, file.id, fake)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await send("After join", { replyTo: first.seq });
+  expect((await read(admin)).items[0].reply).toBeUndefined();
+  await run(a, "promote", { userId: admin, version: 2 });
+  await run(admin, "kick", { userId: b, version: 3 });
+  await expect(read(b)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(download(w, b, file.id, fake)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await run(a, "transfer", { userId: admin, version: 4 });
+  await run(a, "leave", { version: 5 });
+  await expect(read(a)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect((await list(admin)).find((r) => String(r.id) === conversationId).role).toBe("owner");
+}, 30000);
+
+it("synchronizes explicit project access and converts a message exactly once", async () => {
+  const { id: projectId } = await executeProject(w, admin, {
+    action: "create",
+    name: "Ops",
+    key: "OPS",
+    visibility: "workspace",
+  });
+  const { id: conversationId } = await post(admin, { action: "project", projectId });
+  const read = () => history(w, a, { conversationId });
+  await expect(read()).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const change = (role) =>
+    executeProject(w, admin, { action: "member", projectId, userId: a, role });
+  const send = () =>
+    post(admin, {
+      conversationId,
+      action: "send",
+      body: "Draft roadmap",
+      clientId: crypto.randomUUID(),
+    });
+  await send();
+  await change("contributor");
+  expect((await read()).items).toHaveLength(0);
+  const message = await send();
+  expect((await read()).items).toHaveLength(1);
+  const convert = {
+    action: "convert",
+    conversationId,
+    projectId,
+    seq: message.seq,
+    version: 1,
+    title: "Plan",
+  };
+  const results = await Promise.allSettled([post(a, convert), post(a, convert)]);
+  expect(results.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  expect(
+    await Task.countDocuments({ workspaceId: w, projectId, description: "Draft roadmap" }),
+  ).toBe(1);
+  await change("viewer");
+  await expect(
+    post(a, { action: "send", body: "blocked", clientId: crypto.randomUUID(), conversationId }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await change("remove");
+  await expect(read()).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(
+    Object.keys((await tokenParams(w, a)).capability).some((k) => k.endsWith(conversationId)),
+  ).toBe(false);
 }, 30000);

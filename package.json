@@ -7,6 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "scan:chat": "node --conditions=react-server scripts/scan-chat-files.js",
     "bootstrap:owner": "node --conditions=react-server --env-file-if-exists=.env.local scripts/bootstrap-owner.js",
     "dev": "next dev",
     "build": "next build",
@@ -29,6 +30,7 @@
     "@radix-ui/react-tooltip": "1.5.3",
     "ably": "^2.30.0",
     "argon2": "0.45.3",
+    "aws4fetch": "^1.0.20",
     "clsx": "2.1.1",
     "geist": "1.10.0",
     "lucide-react": "1.98.0",

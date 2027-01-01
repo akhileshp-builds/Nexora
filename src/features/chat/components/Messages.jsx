@@ -6,14 +6,16 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/Dialog";
 import { states, Summary, useChat } from "./ChatProvider";
+import { RoomDialog } from "./Rooms";
 import Thread from "./Thread";
 export default function Messages({ initial }) {
-  const { rows, contacts, error, load, post, status, change } = useChat();
+  const { rows: all, contacts, error, load, post, status, change } = useChat();
   const [selected, select] = useState(initial),
     [query, search] = useState(""),
     [panel, show] = useState(false),
     [notice, tell] = useState(""),
     [busy, setBusy] = useState(false);
+  const rows = all.filter((r) => !r.kind);
   const current = contacts.find((r) => r.id === selected);
   const requests = rows.filter((r) => r.state !== "accepted");
   async function act(body) {
@@ -47,6 +49,7 @@ export default function Messages({ initial }) {
             <option key={s}>{s}</option>
           ))}
         </select>
+        <RoomDialog select={select} />
         <Button
           onClick={() => {
             tell("");

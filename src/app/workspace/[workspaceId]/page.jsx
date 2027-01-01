@@ -110,7 +110,13 @@ export default async function WorkspacePage({ params, searchParams }) {
       workspaceId={workspaceId}
       enabled={Boolean(process.env.ABLY_API_KEY)}
     >
-      <ChatProvider workspaceId={workspaceId} userId={user.id}>
+      <ChatProvider
+        projects={data.projects
+          .filter((p) => !p.archivedAt)
+          .map(({ _id, name }) => ({ _id, name }))}
+        workspaceId={workspaceId}
+        userId={user.id}
+      >
         <Shell
           key={workspaceId + user.id}
           name={user.name}

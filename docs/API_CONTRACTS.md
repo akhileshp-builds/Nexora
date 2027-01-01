@@ -1,8 +1,12 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 11
+
+[Group and project chat](GROUP_CHAT.md) extends the existing chat route and defines the authenticated file endpoint and scan workflow.
+
 ## Implemented in Phase 10
 
-[Personal chat](PERSONAL_CHAT.md) supersedes the planned direct messaging and contact routes below. Group messaging remains planned.
+[Personal chat](PERSONAL_CHAT.md) supersedes the planned direct messaging and contact routes below. See Phase 11 for group messaging.
 
 ## Implemented in Phase 09
 

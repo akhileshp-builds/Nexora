@@ -5,8 +5,31 @@ export const emojis = ["👍", "❤️", "😂", "🎉", "👀"];
 const seq = z.number().int().positive();
 const body = z.string().trim().min(1).max(4000);
 const target = { conversationId: id };
+const profile = { name: z.string().trim().min(1).max(90), description: z.string().trim().max(600) };
+const management = { ...target, version: seq };
 export const chatCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("request"), email }),
+  z.strictObject({ action: z.literal("group"), ...profile, members: z.array(id).min(1).max(99) }),
+  z.strictObject({ action: z.literal("project"), projectId: id }),
+  z.strictObject({
+    action: z.literal("profile"),
+    ...management,
+    ...profile,
+    image: id.nullable().optional(),
+  }),
+  z.strictObject({ action: z.literal("leave"), ...management }),
+  ...["add", "kick", "promote", "demote", "transfer"].map((action) =>
+    z.strictObject({ action: z.literal(action), ...management, userId: id }),
+  ),
+  z.strictObject({ action: z.literal("pin"), ...target, seq, version: seq, value: z.boolean() }),
+  z.strictObject({
+    action: z.literal("convert"),
+    ...target,
+    seq,
+    version: seq,
+    projectId: id,
+    title: z.string().trim().min(1).max(180),
+  }),
   ...["accept", "reject", "cancel", "remove"].map((action) =>
     z.strictObject({ action: z.literal(action), ...target, version: seq }),
   ),
@@ -16,6 +39,8 @@ export const chatCommand = z.discriminatedUnion("action", [
     body,
     clientId: z.uuid(),
     replyTo: seq.optional(),
+    mentions: z.array(id).max(25).optional(),
+    attachment: id.optional(),
   }),
   z.strictObject({ action: z.literal("receipt"), ...target, seq, read: z.boolean() }),
   z.strictObject({
