@@ -1,7 +1,9 @@
 "use client";
 import { useSettings } from "@/features/settings/components/Preferences";
-import Timeline from "@/features/planning/components/Timeline";
-import Sprints from "@/features/planning/components/Sprints";
+import dynamic from "next/dynamic";
+const loading = () => <p role="status">Loading project view…</p>;
+const Timeline = dynamic(() => import("@/features/planning/components/Timeline"), { loading });
+const Sprints = dynamic(() => import("@/features/planning/components/Sprints"), { loading });
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -117,7 +119,7 @@ function folderPath(folder, folders) {
 import { Discovery, Favorite } from "@/features/discovery/components/Library";
 import Resources from "@/features/resources/components/Resources";
 import ProjectChat from "@/features/chat/components/ProjectChat";
-import TaskPanel from "@/features/tasks/components/TaskPanel";
+const TaskPanel = dynamic(() => import("@/features/tasks/components/TaskPanel"), { loading });
 export default function ProjectConsole({
   initialTask,
   initialSection,

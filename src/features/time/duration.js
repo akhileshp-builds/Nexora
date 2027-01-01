@@ -1,4 +1,9 @@
 import { DateTime } from "luxon";
+export function total(snapshot, now) {
+  const start = Date.parse(snapshot.range.start),
+    end = Date.parse(snapshot.range.end);
+  return snapshot.rows.reduce((sum, row) => sum + duration(row.intervals, now, start, end), 0);
+}
 export function duration(intervals, now, start = -Infinity, end = Infinity) {
   return intervals.reduce(
     (total, i) =>

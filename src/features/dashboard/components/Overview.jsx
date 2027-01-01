@@ -9,10 +9,10 @@ import {
   TableHeaderCell,
   TableCell,
 } from "@/components/ui/Table";
-import { HoursToday } from "@/features/time/components/TimeTracking";
+import { HoursToday } from "@/features/time/components/HoursToday";
 import CreateProject from "./CreateProject";
 import { canCreateProject } from "../navigation";
-export default function Overview({ data, name, projectsOnly = false }) {
+export default function Overview({ data, name }) {
   const { projects, space, actor } = data;
   const sum = (k) => projects.reduce((n, p) => n + (p.counts[k] || 0), 0);
   const total = sum("total"),
@@ -26,41 +26,36 @@ export default function Overview({ data, name, projectsOnly = false }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
-            {projectsOnly ? "Projects" : "Welcome back, " + name}
+            {"Welcome back, " + name}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {projectsOnly ? "Projects you lead" : "Here’s an overview of your workspace."}
+            {"Here’s an overview of your workspace."}
           </p>
         </div>
         {canCreateProject(actor) && <CreateProject workspaceId={space._id} />}
       </div>
-      {!projectsOnly && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            [Folder, "Active Projects", projects.length],
-            [SquareCheck, "Open Tasks", total - done],
-            [Users, "Team Online"],
-            [Clock, "Hours Today", <HoursToday key="hours" workspaceId={space._id} />],
-          ].map(([Icon, label, count]) => (
-            <Card key={label} className="p-4">
-              <Icon className="mb-4 text-primary" size={23} />
-              <div className="text-2xl font-semibold tabular-nums">
-                {count ?? (
-                  <span aria-label="Unavailable" title="Data unavailable">
-                    —
-                  </span>
-                )}
-              </div>
-              <p className="text-sm">{label}</p>
-            </Card>
-          ))}
-        </div>
-      )}
-      <div
-        className={
-          projectsOnly ? "" : "grid gap-4 2xl:grid-cols-[1.4fr_1fr] xl:grid-cols-[1.25fr_1fr]"
-        }
-      >
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          [Folder, "Active Projects", projects.length],
+          [SquareCheck, "Open Tasks", total - done],
+          [Users, "Team Online"],
+          [Clock, "Hours Today", <HoursToday key="hours" workspaceId={space._id} />],
+        ].map(([Icon, label, count]) => (
+          <Card key={label} className="p-4">
+            <Icon className="mb-4 text-primary" size={23} />
+            <div className="text-2xl font-semibold tabular-nums">
+              {count ?? (
+                <span aria-label="Unavailable" title="Data unavailable">
+                  —
+                </span>
+              )}
+            </div>
+            <p className="text-sm">{label}</p>
+          </Card>
+        ))}
+      </div>
+      <div className={"grid gap-4 2xl:grid-cols-[1.4fr_1fr] xl:grid-cols-[1.25fr_1fr]"}>
         <Card className="min-w-0">
           <h2 className="flex items-center gap-2 p-5 font-semibold">
             <ChartColumn size={19} />
@@ -106,46 +101,45 @@ export default function Overview({ data, name, projectsOnly = false }) {
             </TableBody>
           </Table>
         </Card>
-        {!projectsOnly && (
-          <Card className="p-5">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <ChartPie size={19} />
-              Task Overview
-            </h2>
-            <div className="flex flex-wrap items-center justify-center gap-5 py-6">
-              <div
-                role="img"
-                aria-label={total + " tasks"}
-                style={
-                  total
-                    ? {
-                        background:
-                          "radial-gradient(circle,var(--surface) 54%,transparent 55%),conic-gradient(var(--action) " +
-                          percent(done) +
-                          ",var(--muted-foreground) 0 " +
-                          percent(done + running) +
-                          ",var(--foreground) 0 " +
-                          percent(done + running + review) +
-                          ",var(--elevated) 0)",
-                      }
-                    : undefined
-                }
-                className="grid size-32 place-content-center rounded-full bg-muted text-center"
-              >
-                <strong className="text-xl">{total}</strong>
-                <span className="text-xs">Tasks</span>
-              </div>
-              <ul className="grid gap-2 text-sm">
-                {["Completed", "In progress", "Review", "Pending"].map((label, i) => (
-                  <li key={label} className="flex justify-between gap-5">
-                    <span>{label}</span>
-                    <span>{values[i]}</span>
-                  </li>
-                ))}
-              </ul>
+
+        <Card className="p-5">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <ChartPie size={19} />
+            Task Overview
+          </h2>
+          <div className="flex flex-wrap items-center justify-center gap-5 py-6">
+            <div
+              role="img"
+              aria-label={total + " tasks"}
+              style={
+                total
+                  ? {
+                      background:
+                        "radial-gradient(circle,var(--surface) 54%,transparent 55%),conic-gradient(var(--action) " +
+                        percent(done) +
+                        ",var(--muted-foreground) 0 " +
+                        percent(done + running) +
+                        ",var(--foreground) 0 " +
+                        percent(done + running + review) +
+                        ",var(--elevated) 0)",
+                    }
+                  : undefined
+              }
+              className="grid size-32 place-content-center rounded-full bg-muted text-center"
+            >
+              <strong className="text-xl">{total}</strong>
+              <span className="text-xs">Tasks</span>
             </div>
-          </Card>
-        )}
+            <ul className="grid gap-2 text-sm">
+              {["Completed", "In progress", "Review", "Pending"].map((label, i) => (
+                <li key={label} className="flex justify-between gap-5">
+                  <span>{label}</span>
+                  <span>{values[i]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Card>
       </div>
       <p className="text-xs text-muted-foreground">A dash means data is unavailable.</p>
     </div>

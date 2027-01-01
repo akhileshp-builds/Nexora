@@ -47,18 +47,25 @@ export function useTimesheet(workspaceId, day = "", mode = "Daily", employee = "
     const poll = setInterval(() => void load(), 30000);
     window.addEventListener("online", refresh);
     window.addEventListener("focus", refresh);
-    window.addEventListener("storage", refresh);
+    function sync(event) {
+      if (event.key === "nexora:time") refresh();
+    }
+    window.addEventListener("storage", sync);
     return () => {
       // Each new load supersedes any older response.
       clearTimeout(initial);
       clearInterval(poll);
       window.removeEventListener("online", refresh);
       window.removeEventListener("focus", refresh);
-      window.removeEventListener("storage", refresh);
+      window.removeEventListener("storage", sync);
     };
   }, [load]);
   useEffect(() => {
-    if (!snapshot) return;
+    if (
+      snapshot?.current?.state !== "Working" &&
+      !snapshot?.rows.some((row) => row.state === "Working")
+    )
+      return;
     const timer = setInterval(
       () => tick(snapshot.now + performance.now() - snapshot.received),
       1000,

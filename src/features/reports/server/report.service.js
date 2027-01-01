@@ -67,15 +67,17 @@ export async function report(workspaceId, userId, q, now = new Date()) {
           if (status) workflow.set(status, workflow.get(status) + row.total);
         }
       }
-      collect(await tasks(ctx, q, period, session));
-      collect(await milestones(ctx, session));
-      if (period.until > period.start) {
-        collect(await time(ctx, q, period, session));
-        collect(await comparison(ctx, q, period, session));
-        collect(await reviews(ctx, q, period, session));
+      if (projects.size) {
+        collect(await tasks(ctx, q, period, session));
+        collect(await milestones(ctx, session));
+        if (period.until > period.start) {
+          collect(await time(ctx, q, period, session));
+          collect(await comparison(ctx, q, period, session));
+          collect(await reviews(ctx, q, period, session));
+        }
       }
       const closed =
-        q.member || q.priority || q.status
+        !projects.size || q.member || q.priority || q.status
           ? []
           : await Sprint.find({
               ...ctx.scope,
@@ -83,6 +85,7 @@ export async function report(workspaceId, userId, q, now = new Date()) {
               completedAt: { $gte: period.start, $lt: period.until },
             })
               .session(session)
+              .select("projectId name initial total done completedAt")
               .sort({ completedAt: -1 })
               .lean();
       const sprints = closed.map((s) => ({

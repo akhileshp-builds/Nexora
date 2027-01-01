@@ -24,7 +24,7 @@ export const GET = withApi(async (request, context) => {
     if (!id.safeParse(projectId).success) throw new ApiError("NOT_FOUND");
     return projectDetail(workspaceId, userId, projectId);
   }
-  const data = await dashboard(workspaceId, userId);
+  const data = await dashboard(workspaceId, userId, "projects");
   return { projects: data.projects, folders: await workspaceFolders(workspaceId, userId) };
 });
 export const POST = withApi(async (request, context) => {

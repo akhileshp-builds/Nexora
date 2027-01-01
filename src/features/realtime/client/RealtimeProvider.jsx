@@ -1,6 +1,6 @@
 "use client";
 import { useSettings } from "@/features/settings/components/Preferences";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useEffectEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { openStream } from "./stream";
 import { channelName } from "../contracts";
@@ -10,14 +10,15 @@ export function useConnectionState() {
 }
 export function useSubscription(type, listener, channel) {
   const bus = useContext(Live)?.bus;
+  const receive = useEffectEvent(listener);
   useEffect(() => {
     if (!bus) return;
     const handler = ({ detail }) => {
-      if (!channel || channel === detail?.channel) listener(detail?.event);
+      if (!channel || channel === detail?.channel) receive(detail?.event);
     };
     bus.addEventListener(type, handler);
     return () => bus.removeEventListener(type, handler);
-  }, [bus, type, listener, channel]);
+  }, [bus, type, channel]);
 }
 export function usePresenceBus() {
   return useContext(Live)?.bus;

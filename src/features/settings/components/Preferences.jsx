@@ -82,9 +82,14 @@ export default function Preferences({ children, workspaceId, userId }) {
   }, [userId, workspaceId]);
   useEffect(() => {
     const init = setTimeout(reload, 0),
-      poll = setInterval(reload, 30000);
+      poll = setInterval(() => {
+        if (!document.hidden) void reload();
+      }, 30000);
+    function restore(event) {
+      if (event.persisted) void reload();
+    }
     window.addEventListener("focus", reload);
-    window.addEventListener("pageshow", reload);
+    window.addEventListener("pageshow", restore);
     function logout(event) {
       if (event.key === "nexora:logout") {
         window.dispatchEvent(new Event("nexora-logout"));
@@ -97,7 +102,7 @@ export default function Preferences({ children, workspaceId, userId }) {
       clearInterval(poll);
       window.removeEventListener("storage", logout);
       window.removeEventListener("focus", reload);
-      window.removeEventListener("pageshow", reload);
+      window.removeEventListener("pageshow", restore);
     };
   }, [reload]);
   const theme = data.profile?.preferences.theme;

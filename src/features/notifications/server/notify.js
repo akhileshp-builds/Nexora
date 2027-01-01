@@ -3,19 +3,25 @@ import { Workspace, Membership } from "../../workspaces/server/models/workspace.
 import { Notification, NotificationPreference } from "./notification.model.js";
 import { enqueue } from "../../realtime/server/outbox.service.js";
 export async function notify(session, workspaceId, recipients, event) {
+  const ids = [...new Set(recipients.filter(Boolean).map(String))];
+  if (!ids.length) return;
   if (await Workspace.exists({ _id: workspaceId, "policy.disabled": event.type }).session(session))
     return;
-  const ids = [...new Set(recipients.filter(Boolean).map(String))];
   const members = await Membership.find({
     workspaceId,
     userId: { $in: ids },
     status: "active",
-  }).session(session);
+  })
+    .select("userId generation")
+    .session(session)
+    .lean();
+  const preferences = await NotificationPreference.find({ workspaceId, userId: { $in: ids } })
+    .select("userId browser disabled")
+    .session(session)
+    .lean();
+  const byUser = new Map(preferences.map((p) => [String(p.userId), p]));
   for (const member of members) {
-    const preference = await NotificationPreference.findOne({
-      workspaceId,
-      userId: member.userId,
-    }).session(session);
+    const preference = byUser.get(String(member.userId));
     if (event.type !== "news" && preference?.disabled.includes(event.type)) continue;
     const result = await Notification.updateOne(
       { workspaceId, userId: member.userId, eventKey: event.eventKey },

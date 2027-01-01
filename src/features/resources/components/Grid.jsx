@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { createTable, getCoreRowModel, getSortedRowModel } from "@tanstack/table-core";
 import { Button } from "@/components/ui/Button";
 import { parseText, delimited } from "../exchange";
@@ -11,25 +11,32 @@ export default function Grid({ sheetId, draft, update, editable, notify }) {
     [filter, setFilter] = useState(""),
     [sorting, sort] = useState([]),
     [page, go] = useState(0);
-  const match = (value) => value.toLowerCase().includes(search.toLowerCase());
-  const data = rows
-    .map((cells, index) => ({ cells, index }))
-    .filter(({ cells }) => (filter && columns[filter] ? match(cells[filter]) : cells.some(match)));
-  const table = createTable({
-    data,
-    columns: columns.map((c, i) => ({
-      id: String(i),
-      accessorFn: (r) => (c.type === "number" ? Number(r.cells[i]) : r.cells[i]),
-      sortingFn: c.type === "number" ? "basic" : "alphanumeric",
-    })),
-    state: { sorting, columnPinning: { left: [], right: [] } },
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    onStateChange: () => {},
-    renderFallbackValue: null,
-  });
-  const ordered = table.getRowModel().rows.map((r) => r.original);
-  const pages = Math.max(1, Math.ceil(data.length / size)),
+  const ordered = useMemo(() => {
+    const needle = search.toLowerCase();
+    const match = (value) => value.toLowerCase().includes(needle);
+    const indexed = rows.map((cells, index) => ({ cells, index }));
+    const data = !needle
+      ? indexed
+      : indexed.filter(({ cells }) =>
+          filter && columns[filter] ? match(cells[filter]) : cells.some(match),
+        );
+    if (!sorting.length) return data;
+    const table = createTable({
+      data,
+      columns: columns.map((c, i) => ({
+        id: String(i),
+        accessorFn: (r) => (c.type === "number" ? Number(r.cells[i]) : r.cells[i]),
+        sortingFn: c.type === "number" ? "basic" : "alphanumeric",
+      })),
+      state: { sorting, columnPinning: { left: [], right: [] } },
+      getCoreRowModel: getCoreRowModel(),
+      getSortedRowModel: getSortedRowModel(),
+      onStateChange: () => {},
+      renderFallbackValue: null,
+    });
+    return table.getRowModel().rows.map((r) => r.original);
+  }, [rows, columns, search, filter, sorting]);
+  const pages = Math.max(1, Math.ceil(ordered.length / size)),
     current = Math.min(page, pages - 1);
   const blank = () => columns.map(() => "");
   function patch(i, j, value) {
@@ -241,11 +248,11 @@ export default function Grid({ sheetId, draft, update, editable, notify }) {
             ))}
           </tbody>
         </table>
-        {!data.length && <p className="p-5 text-muted-foreground">No rows to display</p>}
+        {!ordered.length && <p className="p-5 text-muted-foreground">No rows to display</p>}
       </div>
       <div className="flex items-center justify-end gap-3">
         <span>
-          {data.length} rows · Page {current + 1} of {pages}
+          {ordered.length} rows · Page {current + 1} of {pages}
         </span>
         <Button variant="outline" disabled={!current} onClick={() => go(current - 1)}>
           Previous

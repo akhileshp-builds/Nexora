@@ -4,7 +4,10 @@ import { FileSpreadsheet, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { request, loadSheet } from "../client";
 import { Favorite } from "@/features/discovery/components/Library";
-import Editor from "./Editor";
+import dynamic from "next/dynamic";
+const Editor = dynamic(() => import("./Editor"), {
+  loading: () => <p role="status">Loading spreadsheet…</p>,
+});
 import { field, Folders } from "./controls";
 export default function Resources({
   workspaceId,
@@ -23,20 +26,22 @@ export default function Resources({
     [archived, setArchived] = useState(false),
     [search, setSearch] = useState("");
   useEffect(() => {
-    let active = true;
-    request(url)
+    const controller = new AbortController(),
+      { signal } = controller;
+    request(url, null, signal)
       .then(async (data) => {
-        if (active) setList(data);
+        if (signal.aborted) return;
+        setList(data);
         if (initialSheet && data.sheets.some((s) => s._id === initialSheet && !s.archived)) {
-          const item = await loadSheet(url, initialSheet);
-          if (active) setCurrent(item);
+          const item = await loadSheet(url, initialSheet, signal);
+          if (!signal.aborted) setCurrent(item);
         }
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (!signal.aborted) setError(e.message);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [url, initialSheet]);
   async function run(id, body) {
@@ -47,7 +52,7 @@ export default function Resources({
         const result = await request(api, { ...body, projectId });
         if (["create", "duplicate"].includes(body.action)) id = result.id;
       }
-      const data = await request(url);
+      const data = body || !list || !id || current ? await request(url) : list;
       const item = id ? await loadSheet(url, id) : null;
       setList(data);
       setCurrent(item);
@@ -141,7 +146,7 @@ export default function Resources({
               {archived ? "Active sheets" : "Archived sheets"}
             </Button>
           </div>
-          {!list && !error && <p>Loading sheets…</p>}
+          {!list && !error && <p role="status">Loading sheets…</p>}
           {items?.length === 0 && (
             <p className="rounded-[10px] border p-6 text-muted-foreground">No matching sheets</p>
           )}

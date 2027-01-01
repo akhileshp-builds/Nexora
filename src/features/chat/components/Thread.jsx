@@ -8,7 +8,16 @@ import { useRecovery, useSubscription } from "@/features/realtime/client/Realtim
 import { useChat } from "./ChatProvider";
 const emojis = ["👍", "❤️", "😂", "🎉", "👀"];
 export default function Thread({ row, back }) {
-  const { now, post, url, userId, load, typing, live } = useChat();
+  const [now, tick] = useState(0);
+  useEffect(() => {
+    const init = setTimeout(() => tick(Date.now()), 0),
+      timer = setInterval(() => tick(Date.now()), 1000);
+    return () => {
+      clearTimeout(init);
+      clearInterval(timer);
+    };
+  }, []);
+  const { post, url, userId, load, typing, live } = useChat();
   const [items, setItems] = useState([]),
     [before, cursor] = useState(null),
     [peer, setPeer] = useState({});

@@ -28,20 +28,29 @@ export async function membership(workspaceId, userId, session) {
   check(actor, "NOT_FOUND");
   return actor;
 }
-export async function visibleProjects(workspaceId, actor, session = null) {
+export async function visibleProjects(
+  workspaceId,
+  actor,
+  session = null,
+  projection = null,
+  ids = null,
+) {
   const grants = await ProjectMembership.distinct("projectId", {
     workspaceId,
     userId: actor.userId,
     generation: generation(actor),
+    ...(ids ? { projectId: { $in: ids } } : {}),
   }).session(session);
   return Project.find({
     workspaceId,
+    ...(ids ? { _id: { $in: ids } } : {}),
     $or: [
       { visibility: "workspace", archivedAt: null },
       { leadId: actor.userId, generation: generation(actor) },
       { _id: { $in: grants } },
     ],
   })
+    .select(projection)
     .sort({ createdAt: -1 })
     .session(session)
     .lean();
@@ -146,26 +155,29 @@ export async function projectDetail(workspaceId, userId, projectId) {
   const { project, role } = await projectAccess(workspaceId, actor, projectId, null);
   const scope = { workspaceId, projectId };
   const grants = await ProjectMembership.find(scope).lean();
+  const byUser = new Map(grants.map((g) => [String(g.userId), g]));
   const active = await Membership.find({
     workspaceId,
     status: "active",
-    userId: { $in: [project.leadId, ...grants.map((g) => g.userId)] },
-  }).lean();
+    ...(role !== "lead" && { userId: { $in: [project.leadId, ...grants.map((g) => g.userId)] } }),
+  })
+    .select("userId generation role")
+    .lean();
   const members = active.filter(
     (m) =>
       (String(m.userId) === String(project.leadId) && m.generation === project.generation) ||
-      grants.some((g) => String(g.userId) === String(m.userId) && g.generation === m.generation),
+      (byUser.has(String(m.userId)) && byUser.get(String(m.userId)).generation === m.generation),
   );
-  const candidates =
-    role === "lead" ? await Membership.find({ workspaceId, status: "active" }).lean() : members;
+  const candidates = role === "lead" ? active : members;
   const users = await User.find({ _id: { $in: candidates.map((m) => m.userId) }, status: "active" })
     .select("displayName")
     .lean();
+  const names = new Map(users.map((u) => [String(u._id), u.displayName]));
   const people = candidates
-    .filter((m) => users.some((u) => String(u._id) === String(m.userId)))
+    .filter((m) => names.has(String(m.userId)))
     .map((m) => ({
       id: m.userId,
-      name: users.find((u) => String(u._id) === String(m.userId)).displayName,
+      name: names.get(String(m.userId)),
     }));
   return JSON.parse(
     JSON.stringify({
@@ -181,9 +193,8 @@ export async function projectDetail(workspaceId, userId, projectId) {
         role:
           String(m.userId) === String(project.leadId) && m.generation === project.generation
             ? "lead"
-            : grants.find((g) => String(g.userId) === String(m.userId))?.role,
-        joinedAt:
-          grants.find((g) => String(g.userId) === String(m.userId))?.joinedAt ?? project.createdAt,
+            : byUser.get(String(m.userId))?.role,
+        joinedAt: byUser.get(String(m.userId))?.joinedAt ?? project.createdAt,
       })),
       folders: await Folder.find(scope).lean(),
       sprints: await Sprint.find(scope).sort({ start: -1, createdAt: -1 }).lean(),

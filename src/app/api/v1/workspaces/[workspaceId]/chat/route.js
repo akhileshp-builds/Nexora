@@ -1,18 +1,12 @@
-import { sessionUser } from "@/server/auth/options";
+import { workspaceScope as scope } from "@/server/http/workspace";
 import { withApi } from "@/server/http/response";
 import { ApiError } from "@/server/http/errors";
 import { readJson, validate } from "@/server/http/validation";
-import { id } from "@/features/workspaces/schemas/workspace.schema";
+
 import { limit } from "@/features/identity/server/services/account.service";
 import { chatWrite, contacts, history } from "@/features/chat/server/chat.service";
 import { chatCommand, historyQuery } from "@/features/chat/schemas/chat.schema";
-async function scope(context) {
-  const user = await sessionUser();
-  if (!user) throw new ApiError("UNAUTHENTICATED");
-  const { workspaceId } = await context.params;
-  if (!id.safeParse(workspaceId).success) throw new ApiError("NOT_FOUND");
-  return [workspaceId, user.id];
-}
+
 export const GET = withApi(async (request, context) => {
   const args = await scope(context);
   const params = new URL(request.url).searchParams;

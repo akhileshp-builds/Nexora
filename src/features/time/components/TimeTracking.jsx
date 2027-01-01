@@ -15,18 +15,7 @@ import { useTimesheet } from "./useTimesheet";
 const field = "rounded-lg border bg-card p-2.5 text-sm min-w-0";
 import { useSettings } from "@/features/settings/components/Preferences";
 import { DateTime } from "luxon";
-function total(snapshot, now) {
-  return snapshot.rows.reduce(
-    (sum, r) =>
-      sum +
-      duration(r.intervals, now, Date.parse(snapshot.range.start), Date.parse(snapshot.range.end)),
-    0,
-  );
-}
-export function HoursToday({ workspaceId }) {
-  const { snapshot, now } = useTimesheet(workspaceId);
-  return snapshot ? (total(snapshot, now) / 3600000).toFixed(2) + " h" : "—";
-}
+import { total } from "../duration";
 export default function TimeTracking({ workspaceId, projects, tasks, team, admin, userId }) {
   const p = useSettings().profile?.preferences;
   const zone = p?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;

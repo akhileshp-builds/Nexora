@@ -38,6 +38,7 @@ work.index(
   { unique: true, partialFilterExpression: { open: true } },
 );
 work.index({ workspaceId: 1, userId: 1, checkInAt: -1 });
+work.index({ checkInAt: 1 }, { partialFilterExpression: { open: true } });
 work.index({ workspaceId: 1, pending: 1, projectId: 1 });
 work.index({ workspaceId: 1, projectId: 1, userId: 1 });
 work.index({ workspaceId: 1, projectId: 1, checkInAt: 1 });

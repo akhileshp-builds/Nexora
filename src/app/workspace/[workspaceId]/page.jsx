@@ -1,29 +1,31 @@
-import Calendar from "@/features/planning/components/Calendar";
-import Reports from "@/features/reports/components/Reports";
+import {
+  Calendar,
+  Reports,
+  Messages,
+  Resources,
+  ProjectConsole,
+  Console,
+  TimeTracking,
+  Settings,
+} from "@/features/dashboard/components/WorkspaceViews";
 import { Discovery, LibraryProvider } from "@/features/discovery/components/Library";
-import Resources from "@/features/resources/components/Resources";
 import Notifications, {
   NotificationProvider,
 } from "@/features/notifications/components/Notifications";
 import { ChatProvider } from "@/features/chat/components/ChatProvider";
-import Messages from "@/features/chat/components/Messages";
 import RealtimeProvider from "@/features/realtime/client/RealtimeProvider";
-import TimeTracking from "@/features/time/components/TimeTracking";
 import { taskList } from "@/features/tasks/server/task.repository";
 import { TaskList } from "@/features/tasks/components/TaskList";
 import { redirect, notFound } from "next/navigation";
 import { sessionUser } from "@/server/auth/options";
 import { dashboard } from "@/features/workspaces/server/services/workspace.service";
 import { id } from "@/features/workspaces/schemas/workspace.schema";
-import Console from "@/features/workspaces/components/Console";
 import Shell from "@/features/dashboard/components/Shell";
 import Overview from "@/features/dashboard/components/Overview";
-import ProjectConsole from "@/features/projects/components/ProjectConsole";
 import { projectDetail, workspaceFolders } from "@/features/projects/server/project.service";
 import { canCreateProject } from "@/features/dashboard/navigation";
 import { availableViews, sections } from "@/features/dashboard/navigation";
 import { EmptyState } from "@/components/feedback/EmptyState";
-import Settings from "@/features/settings/components/Settings";
 import Preferences from "@/features/settings/components/Preferences";
 export const dynamic = "force-dynamic";
 export default async function WorkspacePage({ params, searchParams }) {
@@ -31,10 +33,6 @@ export default async function WorkspacePage({ params, searchParams }) {
   if (!user) redirect("/login");
   const { workspaceId } = await params;
   if (!id.safeParse(workspaceId).success) notFound();
-  const data = await dashboard(workspaceId, user.id).catch((error) => {
-    if (error.code === "NOT_FOUND") notFound();
-    throw error;
-  });
   const {
     view = "dashboard",
     q = "",
@@ -43,9 +41,13 @@ export default async function WorkspacePage({ params, searchParams }) {
     folder = "",
     section = "",
   } = await searchParams;
+  const data = await dashboard(workspaceId, user.id, view).catch((error) => {
+    if (error.code === "NOT_FOUND") notFound();
+    throw error;
+  });
   const views = availableViews(data.actor);
   if (!views.includes(view)) notFound();
-  const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
+
   let content;
   const sheetId = id.safeParse(sheet).success ? sheet : "",
     folderId = id.safeParse(folder).success ? folder : "";
@@ -91,7 +93,7 @@ export default async function WorkspacePage({ params, searchParams }) {
       <section className="grid gap-4">
         <h1 className="text-2xl font-semibold">{sections[view]}</h1>
         <TaskList
-          projects={data.projects}
+          projects={data.projects.map(({ _id, name }) => ({ _id, name }))}
           tasks={await taskList(workspaceId, data.projects, view === "work" ? user.id : null)}
         />
       </section>
@@ -132,7 +134,7 @@ export default async function WorkspacePage({ params, searchParams }) {
     content = (
       <Console
         data={data}
-        initialQuery={people.find((person) => person._id === q)?.email ?? ""}
+        initialQuery={data.team.find((person) => person._id === q)?.email ?? ""}
         key={view + ":" + data.space.revision + ":" + q}
       />
     );
@@ -152,7 +154,7 @@ export default async function WorkspacePage({ params, searchParams }) {
           workspaceId={workspaceId}
           userId={user.id}
         >
-          <NotificationProvider>
+          <NotificationProvider full={view === "notifications"}>
             <LibraryProvider view={view} workspaceId={workspaceId}>
               <Shell
                 key={workspaceId + user.id}

@@ -133,6 +133,7 @@ export function reviews(ctx, q, { start, until }, session) {
 }
 // Pair each estimate once with the assignee's logged intervals through completion.
 export function comparison(ctx, q, { start, until }, session) {
+  if (q.status && q.status !== "Done") return [];
   const worker = ctx.member ?? (!ctx.admin ? ctx.actor.userId : null);
   return run(
     Task,

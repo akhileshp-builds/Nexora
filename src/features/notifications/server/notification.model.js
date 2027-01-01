@@ -37,6 +37,7 @@ const announcement = new mongoose.Schema(
   },
   { timestamps: true },
 );
+announcement.index({ workspaceId: 1, pinned: -1, publishAt: -1 });
 announcement.index({ publishedAt: 1, publishAt: 1 });
 const preference = new mongoose.Schema({
   workspaceId: id,

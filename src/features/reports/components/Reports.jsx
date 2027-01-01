@@ -1,4 +1,5 @@
 "use client";
+import { useRowPage } from "@/components/ui/RowPager";
 import { useZone } from "@/features/settings/components/Preferences";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
@@ -10,7 +11,11 @@ import { priorities, statuses } from "../../tasks/workflow";
 import { categories, display, labels, note, download } from "../display";
 const Charts = dynamic(() => import("./Charts"), {
   ssr: false,
-  loading: () => <div className="h-64 animate-pulse rounded-lg bg-muted" />,
+  loading: () => (
+    <div role="status" className="h-64 motion-safe:animate-pulse rounded-lg bg-muted">
+      <span className="sr-only">Loading charts…</span>
+    </div>
+  ),
 });
 const input = "min-h-10 w-full min-w-0 rounded-lg border bg-card px-2 text-sm text-foreground";
 function range(mode, date, zone) {
@@ -19,6 +24,7 @@ function range(mode, date, zone) {
   return { from: base.startOf(unit).toISODate(), to: base.endOf(unit).toISODate() };
 }
 function Table({ title, rows, fields }) {
+  const { visible, pager } = useRowPage(rows);
   return (
     <Card className="min-w-0 overflow-hidden">
       <h2 className="px-5 py-4 font-semibold">{title}</h2>
@@ -35,7 +41,7 @@ function Table({ title, rows, fields }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, i) => (
+            {visible.map((row, i) => (
               <tr key={i} className="border-t hover:bg-accent">
                 <th
                   scope="row"
@@ -61,6 +67,7 @@ function Table({ title, rows, fields }) {
           </tbody>
         </table>
       </div>
+      {pager}
     </Card>
   );
 }

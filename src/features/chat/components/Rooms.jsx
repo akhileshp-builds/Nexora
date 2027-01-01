@@ -233,6 +233,7 @@ export function Avatar({ room }) {
   const { url } = useChat();
   return room.image && room.imageStatus === "clean" ? (
     <Image
+      loading="lazy"
       unoptimized
       src={url + "/files?id=" + room.image}
       alt=""

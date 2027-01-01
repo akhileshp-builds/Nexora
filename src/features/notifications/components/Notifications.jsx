@@ -1,4 +1,5 @@
 "use client";
+import { useLatestRead } from "@/features/realtime/client/useLatestRead";
 import { DateTime } from "luxon";
 import { Timestamp, useZone } from "@/features/settings/components/Preferences";
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
@@ -7,22 +8,23 @@ import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { useSubscription, useRecovery } from "@/features/realtime/client/RealtimeProvider";
 const InboxContext = createContext(null);
-export function NotificationProvider({ children }) {
+export function NotificationProvider({ children, full }) {
   const { workspaceId } = useParams();
   const url = "/api/v1/workspaces/" + workspaceId + "/notifications";
   const [data, setData] = useState(null),
     [error, setError] = useState("");
   const seen = useRef(null),
-    generation = useRef(0);
+    begin = useLatestRead();
   const load = useCallback(async () => {
+    const signal = begin();
     try {
-      const request = ++generation.current;
-      const response = await fetch(url, { cache: "no-store" }),
+      const response = await fetch(full ? url : url + "?preview=1", { cache: "no-store", signal }),
         result = await response.json();
-      if (request !== generation.current) return;
+      if (signal.aborted) return;
       if (!response.ok) throw Error(result.error.message);
       const next = result.data;
-      const fresh = next.items.filter((n) => !n.readAt && !seen.current?.has(n._id));
+      const latest = next.items.slice(0, 20);
+      const fresh = latest.filter((n) => !n.readAt && !seen.current?.has(n._id));
       if (
         seen.current &&
         fresh.length &&
@@ -54,13 +56,13 @@ export function NotificationProvider({ children }) {
           /* Browser audio policy may block playback. */
         }
       }
-      seen.current = new Set(next.items.map((n) => n._id));
+      seen.current = new Set(latest.map((n) => n._id));
       setData(next);
       setError("");
     } catch (e) {
-      setError(e.message);
+      if (!signal.aborted) setError(e.message);
     }
-  }, [url]);
+  }, [url, full, begin]);
   useSubscription("notification.created", load);
   useRecovery(load);
   useEffect(() => {
@@ -98,7 +100,7 @@ export default function Notifications({ full = false, close }) {
   const zone = useZone();
   const [filter, setFilter] = useState("All");
   const rows = data?.items || [];
-  const unread = rows.filter((n) => !n.readAt).length;
+  const unread = data?.unread ?? rows.filter((n) => !n.readAt).length;
   const filtered = rows.filter(
     (n) =>
       filter === "All" ||
@@ -144,9 +146,9 @@ export default function Notifications({ full = false, close }) {
                 </button>
               )}
             </div>
-            <time className="text-xs text-muted-foreground">
-              {<Timestamp value={n.createdAt} />}
-            </time>
+            <span className="text-xs text-muted-foreground">
+              <Timestamp value={n.createdAt} />
+            </span>
             {(n.projectId || n.conversationId || n.announcementId || n.type === "time") && (
               <Link
                 className="block text-primary"
@@ -169,7 +171,8 @@ export default function Notifications({ full = false, close }) {
             )}
           </article>
         ))}
-        {!filtered.length && (
+        {!data && !error && <p role="status">Loading notifications…</p>}
+        {data && !filtered.length && (
           <p className="py-6 text-center text-muted-foreground">No notifications yet</p>
         )}
       </div>
@@ -254,7 +257,7 @@ export default function Notifications({ full = false, close }) {
             </details>
           )}
           <h2 className="font-semibold">Company news</h2>
-          {data?.news.map((n) => (
+          {data?.news?.map((n) => (
             <article id={"news-" + n._id} key={n._id} className="rounded-lg border p-4 space-y-2">
               <strong>
                 {n.pinned ? "Pinned · " : ""}

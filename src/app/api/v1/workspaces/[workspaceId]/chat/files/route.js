@@ -1,18 +1,12 @@
 import { z } from "zod";
-import { sessionUser } from "@/server/auth/options";
+import { workspaceScope as scope } from "@/server/http/workspace";
 import { withApi } from "@/server/http/response";
 import { validate } from "@/server/http/validation";
 import { ApiError } from "@/server/http/errors";
 import { limit } from "@/features/identity/server/services/account.service";
 import { id } from "@/features/workspaces/schemas/workspace.schema";
 import { upload, download } from "@/features/chat/server/file.service";
-async function scope(context) {
-  const user = await sessionUser();
-  if (!user) throw new ApiError("UNAUTHENTICATED");
-  const { workspaceId } = await context.params;
-  if (!id.safeParse(workspaceId).success) throw new ApiError("NOT_FOUND");
-  return [workspaceId, user.id];
-}
+
 export const POST = withApi(async (request, context) => {
   if (
     request.headers.get("origin") !== process.env.APP_ORIGIN ||

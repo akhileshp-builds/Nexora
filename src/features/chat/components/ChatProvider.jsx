@@ -1,4 +1,5 @@
 "use client";
+import { useLatestRead } from "@/features/realtime/client/useLatestRead";
 import { useSettings } from "@/features/settings/components/Preferences";
 import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -26,16 +27,30 @@ export function ChatProvider({ workspaceId, userId, projects, children }) {
   const [rows, setRows] = useState([]),
     [error, setError] = useState(""),
     [status, setStatus] = useState("online");
-  const seq = useRef(0),
-    local = useRef({ status: "online", typing: null }),
+  const begin = useLatestRead();
+  const local = useRef({ status: "online", typing: null }),
     last = useRef(0),
     timer = useRef();
   const [signals, setSignals] = useState(new Map());
   const [now, tick] = useState(0);
+  const timed = signals.size > 0 || rows.some((r) => r.typingUntil);
   useEffect(() => {
-    const clock = setInterval(() => tick(Date.now()), 1000);
-    return () => clearInterval(clock);
-  }, []);
+    if (!timed) return;
+    function update() {
+      const at = Date.now();
+      tick(at);
+      setSignals((old) => {
+        const entries = [...old].filter(([, signal]) => at - signal.at < 30000);
+        return entries.length === old.size ? old : new Map(entries);
+      });
+    }
+    const initial = setTimeout(update, 0),
+      clock = setInterval(update, 1000);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(clock);
+    };
+  }, [timed]);
   const post = useCallback(
     async (body) => {
       const res = await fetch(url, {
@@ -50,17 +65,21 @@ export function ChatProvider({ workspaceId, userId, projects, children }) {
     [url],
   );
   const load = useCallback(async () => {
-    const n = ++seq.current;
+    const signal = begin();
     try {
-      const res = await fetch(url, { cache: "no-store" });
+      const res = await fetch(url, { cache: "no-store", signal });
       const result = await res.json();
-      if (n !== seq.current) return;
+      if (signal.aborted) return;
       if (!res.ok) {
         setRows([]);
         setError(result.error.message);
         return;
       }
       setError("");
+      const at = Date.now();
+      for (const row of result.data)
+        if (!(Date.parse(row.typingUntil) > at)) row.typingUntil = null;
+      tick(at);
       setRows(result.data.sort(sortContacts));
       for (const r of result.data) {
         if (r.latest && r.latest.senderId !== userId && r.delivered < r.latest.seq) {
@@ -73,9 +92,9 @@ export function ChatProvider({ workspaceId, userId, projects, children }) {
         }
       }
     } catch {
-      if (n === seq.current) setError("Connection interrupted. Retrying…");
+      if (!signal.aborted) setError("Connection interrupted. Retrying…");
     }
-  }, [post, url, userId]);
+  }, [post, url, userId, begin]);
   useRecovery(load);
   useSubscription("contact.requested", load);
   useSubscription("contact.updated", load);
@@ -142,40 +161,45 @@ export function ChatProvider({ workspaceId, userId, projects, children }) {
     timer.current = setTimeout(stop, 3500);
   }
   useEffect(() => {
-    function refresh() {
-      void load();
-      pulse();
-    }
-    const start = setTimeout(refresh, 0);
+    const start = setTimeout(load, 0);
     const poll = setInterval(load, live ? 20000 : 4000);
-    const beat = setInterval(pulse, 25000);
-    window.addEventListener("online", refresh);
-    window.addEventListener("focus", refresh);
+    window.addEventListener("online", load);
+    window.addEventListener("focus", load);
     return () => {
       clearTimeout(start);
       clearInterval(poll);
-      clearInterval(beat);
-      window.removeEventListener("online", refresh);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", load);
+      window.removeEventListener("online", load);
     };
-  }, [load, live, pulse]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  }, [load, live]);
+  useEffect(() => {
+    const initial = setTimeout(pulse, 0),
+      beat = setInterval(pulse, 25000);
+    window.addEventListener("online", pulse);
+    window.addEventListener("focus", pulse);
+    return () => {
+      clearTimeout(initial);
+      clearTimeout(timer.current);
+      clearInterval(beat);
+      window.removeEventListener("online", pulse);
+      window.removeEventListener("focus", pulse);
+    };
+  }, [pulse]);
   function change(value) {
     setStatus(value);
     local.current.status = value;
     pulse();
   }
+  const latest = new Map();
+  for (const signal of signals.values()) {
+    const key = signal.channel + ":" + signal.clientId;
+    if (now - signal.at < 30000 && (!latest.has(key) || latest.get(key).at < signal.at))
+      latest.set(key, signal);
+  }
   const contacts = rows
     .filter((r) => r.state === "accepted")
     .map((r) => {
-      const signal = Array.from(signals.values())
-        .filter(
-          (x) =>
-            x.channel === presenceName(r.presenceId) &&
-            x.clientId === r.peerId &&
-            now - x.at < 30000,
-        )
-        .sort((a, b) => b.at - a.at)[0];
+      const signal = latest.get(presenceName(r.presenceId) + ":" + r.peerId);
       return {
         ...r,
         status: signal?.status || r.status,
@@ -186,7 +210,6 @@ export function ChatProvider({ workspaceId, userId, projects, children }) {
     <Context.Provider
       value={{
         projects,
-        now,
         rows,
         contacts,
         userId,

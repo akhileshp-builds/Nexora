@@ -125,35 +125,50 @@ export async function createSpace(userId, name) {
     return space.id;
   });
 }
-export async function dashboard(workspaceId, userId) {
+export async function dashboard(workspaceId, userId, view = "full") {
   await prepare();
   const actor = await requireMembership(workspaceId, userId);
   const space = await Workspace.findById(workspaceId).select("name revision");
   check(space, "NOT_FOUND");
   const allowed = (key) => actor.permissions.includes(key) && roles[actor.role].includes(key);
-  const members = allowed("directory")
-    ? await Membership.find({ workspaceId, status: { $ne: "removed" } }).lean()
-    : [actor.toObject()];
-  const users = await User.find({ _id: { $in: members.map((m) => m.userId) } }).select(
-    "displayName emailKey",
-  );
-  const directory = new Map(users.map((u) => [u.id, u]));
+  const roster = ["team", "admin", "full"].includes(view);
+  const members =
+    !roster && view !== "time"
+      ? []
+      : allowed("directory")
+        ? await Membership.find({ workspaceId, status: { $ne: "removed" } }).lean()
+        : [actor.toObject()];
+  const users = members.length
+    ? await User.find({ _id: { $in: members.map((m) => m.userId) } })
+        .select(roster ? "displayName emailKey" : "displayName")
+        .lean()
+    : [];
+  const directory = new Map(users.map((u) => [String(u._id), u]));
   const team = members.map((m) => ({
     ...m,
     name: directory.get(String(m.userId))?.displayName,
     email: directory.get(String(m.userId))?.emailKey,
   }));
-  const invitations = allowed("invite")
-    ? await Invitation.find({ workspaceId, status: "pending" }).select("-digest").lean()
-    : [];
-  const logs = allowed("audit")
-    ? await AuditLog.find({ workspaceId }).sort({ createdAt: -1 }).limit(30).lean()
-    : [];
-  const projects = await visibleProjects(workspaceId, actor);
-  const counts = await taskCounts(workspaceId, projects);
-  for (const p of projects) {
-    p.counts = counts.get(String(p._id));
-    p.progress = progress(p.counts.Done || 0, p.counts.total);
+  const invitations =
+    roster && allowed("invite")
+      ? await Invitation.find({ workspaceId, status: "pending" }).select("-digest").lean()
+      : [];
+  const logs =
+    roster && allowed("audit")
+      ? await AuditLog.find({ workspaceId }).sort({ createdAt: -1 }).limit(30).lean()
+      : [];
+  const projection = ["full", "projects"].includes(view)
+    ? null
+    : view === "dashboard"
+      ? "name status archivedAt dueAt"
+      : "name archivedAt";
+  const projects = await visibleProjects(workspaceId, actor, null, projection);
+  if (projects.length && ["full", "dashboard", "projects"].includes(view)) {
+    const counts = await taskCounts(workspaceId, projects);
+    for (const p of projects) {
+      p.counts = counts.get(String(p._id));
+      p.progress = progress(p.counts.Done || 0, p.counts.total);
+    }
   }
   return JSON.parse(
     JSON.stringify({ space, actor, team, projects, invitations, logs, asOf: Date.now() }),

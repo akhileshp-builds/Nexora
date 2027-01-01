@@ -1,7 +1,11 @@
 import "server-only";
 import { SheetRow } from "./sheet.model.js";
 export async function rowsFor(scope, session, page) {
-  const query = SheetRow.find(scope).session(session).sort({ position: 1 }).lean();
+  const query = SheetRow.find(scope)
+    .select("values -_id")
+    .session(session)
+    .sort({ position: 1 })
+    .lean();
   if (page !== undefined) query.skip(page * 50).limit(50);
   return (await query).map((row) => row.values);
 }
