@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { destinations, ordered } from "../workflow";
 import { TaskList, control } from "./TaskList";
 import Board from "./Board";
+import { Favorite } from "@/features/discovery/components/Library";
 import TaskForm from "./TaskForm";
 
 export default function TaskPanel({ detail, board, initialTask }) {
@@ -119,6 +120,7 @@ export default function TaskPanel({ detail, board, initialTask }) {
           <DialogTitle className="pr-8 text-lg font-semibold">
             {t ? t.key + " · " + t.title : "New task"}
           </DialogTitle>
+          {t && !project.archivedAt && <Favorite kind="task" id={t._id} track />}
           <DialogDescription>
             {t
               ? t.status + " · Reported by " + name(t.reporter) + " · Version " + t.version

@@ -26,6 +26,7 @@ export const Membership = model(
   {
     ...access,
     userId: id,
+    joinedAt: Date,
     generation: { type: Number, default: 1 },
     status: { type: String, enum: ["active", "suspended", "removed"], default: "active" },
   },
@@ -81,6 +82,7 @@ import {
   NotificationPreference,
 } from "../../../notifications/server/notification.model.js";
 import { Sheet, SheetRow, SheetRevision } from "../../../resources/server/sheet.model.js";
+import { Library } from "../../../discovery/server/library.model.js";
 let setup;
 async function initialize() {
   await prepareProjectIndexes();
@@ -104,6 +106,7 @@ async function initialize() {
       Notification,
       Announcement,
       NotificationPreference,
+      Library,
       Sheet,
       SheetRow,
       SheetRevision,

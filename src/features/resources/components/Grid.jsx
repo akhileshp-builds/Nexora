@@ -2,9 +2,10 @@ import { useState } from "react";
 import { createTable, getCoreRowModel, getSortedRowModel } from "@tanstack/table-core";
 import { Button } from "@/components/ui/Button";
 import { parseText, delimited } from "../exchange";
+import { Favorite, ResourceLink } from "@/features/discovery/components/Library";
 import { field } from "./controls";
 const size = 25;
-export default function Grid({ draft, update, editable, notify }) {
+export default function Grid({ sheetId, draft, update, editable, notify }) {
   const { rows, columns } = draft;
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState(""),
@@ -191,16 +192,24 @@ export default function Grid({ draft, update, editable, notify }) {
                             value={value}
                           />
                         )}
-                        {c.type === "url" && /^https:\/\//i.test(value) && (
-                          <a
-                            className="px-2 text-primary underline"
-                            href={value}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Open
-                          </a>
-                        )}
+                        {c.type === "url" &&
+                          /^https:\/\//i.test(value) &&
+                          (sheetId ? (
+                            <>
+                              <ResourceLink
+                                id={sheetId}
+                                link={value}
+                                className="px-2 text-primary underline"
+                              >
+                                Open
+                              </ResourceLink>
+                              <Favorite kind="resource" id={sheetId} link={value} />
+                            </>
+                          ) : (
+                            <a href={value} target="_blank" rel="noreferrer">
+                              Open
+                            </a>
+                          ))}
                       </div>
                     </td>
                   );

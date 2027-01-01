@@ -1,5 +1,9 @@
 # HTTP contracts • proposed v1
 
+## Implemented in Phase 14
+
+See [discovery queries and personal navigation commands](DISCOVERY.md#contract).
+
 ## Implemented in Phase 13
 
 See [sheet commands, paged reads and version conflicts](RESOURCES.md#api).

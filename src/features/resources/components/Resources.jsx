@@ -3,9 +3,15 @@ import { useState, useEffect } from "react";
 import { FileSpreadsheet, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { request, loadSheet } from "../client";
+import { Favorite } from "@/features/discovery/components/Library";
 import Editor from "./Editor";
 import { field, Folders } from "./controls";
-export default function Resources({ workspaceId, projectId = null }) {
+export default function Resources({
+  workspaceId,
+  projectId = null,
+  initialSheet = "",
+  initialFolder = "",
+}) {
   const api = "/api/v1/workspaces/" + workspaceId + "/sheets";
   const url = api + "?" + (projectId ? "projectId=" + projectId : "");
   const [list, setList] = useState(null),
@@ -13,14 +19,18 @@ export default function Resources({ workspaceId, projectId = null }) {
     [opening, reopen] = useState(0),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [folder, setFolder] = useState(""),
+    [folder, setFolder] = useState(initialFolder),
     [archived, setArchived] = useState(false),
     [search, setSearch] = useState("");
   useEffect(() => {
     let active = true;
     request(url)
-      .then((data) => {
+      .then(async (data) => {
         if (active) setList(data);
+        if (initialSheet && data.sheets.some((s) => s._id === initialSheet && !s.archived)) {
+          const item = await loadSheet(url, initialSheet);
+          if (active) setCurrent(item);
+        }
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -28,7 +38,7 @@ export default function Resources({ workspaceId, projectId = null }) {
     return () => {
       active = false;
     };
-  }, [url]);
+  }, [url, initialSheet]);
   async function run(id, body) {
     setBusy(true);
     setError("");
@@ -124,6 +134,9 @@ export default function Resources({ workspaceId, projectId = null }) {
               <option value="">All folders · create at root</option>
               <Folders folders={list?.folders ?? []} />
             </select>
+            {folder && list?.folders.some((f) => f._id === folder) && (
+              <Favorite kind="folder" id={folder} track />
+            )}
             <Button variant="outline" onClick={() => setArchived(!archived)}>
               {archived ? "Active sheets" : "Archived sheets"}
             </Button>

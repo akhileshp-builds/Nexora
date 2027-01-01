@@ -102,8 +102,14 @@ try {
   await page.locator('button[aria-label="Toggle inbox"][aria-expanded="false"]').waitFor();
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox", { name: "Search" }).fill("Launch test");
-  await page.getByRole("link", { name: "Launch test" }).click();
+  await page.getByRole("link", { name: "Launch test · project", exact: true }).click();
   await page.getByRole("heading", { name: "Launch test", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Star project", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Unstar project", exact: true })
+    .waitFor({ timeout: 10000 });
+  await page.getByRole("link", { name: "Starred", exact: true }).click();
+  await page.getByRole("link", { name: "Launch test", exact: true }).click();
   const resources = page.getByRole("button", { name: "Resources", exact: true });
   await resources.click();
   await page.getByLabel("Sheet name").fill("Prototype lab");
@@ -129,6 +135,9 @@ try {
     "Explorer",
   );
   await page.getByText(/Saved · v[3-9]/).waitFor({ timeout: 10000 });
+  await page.getByRole("link", { name: "Recents", exact: true }).click();
+  await page.getByRole("link", { name: "Prototype lab", exact: true }).click();
+  await page.getByLabel("Prototype Name row 2").waitFor({ timeout: 10000 });
   const board = page.getByRole("button", { name: "Task Board" });
   await board.click();
   await page.getByRole("button", { name: "New task" }).click();

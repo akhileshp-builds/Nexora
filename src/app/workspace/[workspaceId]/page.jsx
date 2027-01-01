@@ -1,3 +1,4 @@
+import { Discovery, LibraryProvider } from "@/features/discovery/components/Library";
 import Resources from "@/features/resources/components/Resources";
 import Notifications, {
   NotificationProvider,
@@ -32,12 +33,24 @@ export default async function WorkspacePage({ params, searchParams }) {
     if (error.code === "NOT_FOUND") notFound();
     throw error;
   });
-  const { view = "dashboard", q = "", task = "" } = await searchParams;
+  const { view = "dashboard", q = "", task = "", sheet = "", folder = "" } = await searchParams;
   const views = availableViews(data.actor);
   if (!views.includes(view)) notFound();
   const people = data.team.map(({ name, email, _id }) => ({ name, email, _id }));
   let content;
-  if (view === "resources") content = <Resources workspaceId={workspaceId} />;
+  const sheetId = id.safeParse(sheet).success ? sheet : "",
+    folderId = id.safeParse(folder).success ? folder : "";
+  if (["starred", "recents", "activity"].includes(view))
+    content = <Discovery view={view} key={view} />;
+  else if (view === "resources")
+    content = (
+      <Resources
+        key={sheetId + folderId}
+        initialSheet={sheetId}
+        initialFolder={folderId}
+        workspaceId={workspaceId}
+      />
+    );
   else if (view === "notifications") content = <Notifications full />;
   else if (view === "messages")
     content = <Messages initial={typeof q === "string" ? q : ""} key={q} />;
@@ -74,7 +87,9 @@ export default async function WorkspacePage({ params, searchParams }) {
     content = (
       <ProjectConsole
         initialTask={task}
-        key={q + task || "projects"}
+        initialSheet={sheetId}
+        initialFolder={folderId}
+        key={q + task + sheetId + folderId || "projects"}
         workspaceId={workspaceId}
         projects={data.projects}
         folders={await workspaceFolders(workspaceId, user.id)}
@@ -125,18 +140,18 @@ export default async function WorkspacePage({ params, searchParams }) {
         userId={user.id}
       >
         <NotificationProvider>
-          <Shell
-            key={workspaceId + user.id}
-            name={user.name}
-            actor={data.actor}
-            space={data.space}
-            views={views}
-            view={view}
-            people={people}
-            projects={data.projects.filter((p) => !p.archivedAt)}
-          >
-            {content}
-          </Shell>
+          <LibraryProvider view={view} workspaceId={workspaceId}>
+            <Shell
+              key={workspaceId + user.id}
+              name={user.name}
+              actor={data.actor}
+              space={data.space}
+              views={views}
+              view={view}
+            >
+              {content}
+            </Shell>
+          </LibraryProvider>
         </NotificationProvider>
       </ChatProvider>
     </RealtimeProvider>

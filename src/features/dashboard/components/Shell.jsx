@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/Dialog";
 import { Dropdown, DropdownTrigger, DropdownContent, DropdownItem } from "@/components/ui/Dropdown";
-import { Input } from "@/components/ui/Input";
+import { SearchPanel } from "@/features/discovery/components/Library";
 import ThemeSelector from "@/components/layout/ThemeSelector";
 import Brand from "@/components/layout/Brand";
 import { Unread } from "@/features/chat/components/ChatProvider";
@@ -50,6 +50,7 @@ const icons = {
   calendar: Calendar,
   starred: Star,
   recents: History,
+  activity: ChartColumn,
   admin: Shield,
   settings: Settings,
 };
@@ -80,14 +81,14 @@ function usePreference(key, fallback) {
     },
   ];
 }
-export default function Shell({ name, actor, space, view, views, people, projects, children }) {
+export default function Shell({ name, actor, space, view, views, children }) {
   const key = "nexora:" + actor.userId + ":" + space._id;
   const [left, setLeft] = usePreference(key + ":navigation", "expanded");
   const [right, setRight] = usePreference(key + ":inbox", "open");
   const [tab, setTab] = usePreference(key + ":tab", "Notifications");
   const [modal, setModal] = useState("");
   const opener = useRef(null);
-  const [query, setQuery] = useState("");
+
   const compact = left === "compact";
   const close = () => setModal("");
   const href = (item) => "/workspace/" + space._id + "?view=" + item;
@@ -101,21 +102,6 @@ export default function Shell({ name, actor, space, view, views, people, project
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-  const matches = (value) => value.toLowerCase().includes(query.trim().toLowerCase());
-  const results = [
-    ...views
-      .filter((item) => matches(sections[item]))
-      .map((item) => ({ label: sections[item], url: href(item) })),
-    ...people
-      .filter((person) => matches(person.name + " " + person.email))
-      .map((person) => ({
-        label: person.name + " · " + person.email,
-        url: href("team") + "&q=" + person._id,
-      })),
-    ...projects
-      .filter((project) => matches(project.name))
-      .map((project) => ({ label: project.name, url: href("projects") + "&q=" + project._id })),
-  ];
   function navigation(small) {
     const row = cn(
       "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted",
@@ -224,7 +210,7 @@ export default function Shell({ name, actor, space, view, views, people, project
             onClick={() => setModal("search")}
           >
             <Search className="shrink-0" size={17} />
-            <span className="hidden truncate sm:block">Search projects, people, pages…</span>
+            <span className="hidden truncate sm:block">Search your workspace…</span>
             <kbd className="ml-auto hidden rounded border bg-card px-2 py-0.5 text-xs lg:block">
               Ctrl K
             </kbd>
@@ -331,31 +317,7 @@ export default function Shell({ name, actor, space, view, views, people, project
           ) : modal === "inbox" ? (
             inbox
           ) : (
-            <>
-              <Input
-                aria-label="Search"
-                placeholder="Projects, people and pages"
-                className="my-4"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <div className="grid max-h-[50dvh] overflow-y-auto">
-                {results.length ? (
-                  results.map((item) => (
-                    <Link
-                      className="rounded-lg p-3 text-sm break-all hover:bg-muted"
-                      key={item.url}
-                      href={item.url}
-                      onClick={close}
-                    >
-                      {item.label}
-                    </Link>
-                  ))
-                ) : (
-                  <p role="status">No matches in this workspace.</p>
-                )}
-              </div>
-            </>
+            <SearchPanel views={views} close={close} />
           )}
         </DialogContent>
       </Dialog>

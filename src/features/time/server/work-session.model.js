@@ -39,6 +39,7 @@ work.index(
 );
 work.index({ workspaceId: 1, userId: 1, checkInAt: -1 });
 work.index({ workspaceId: 1, pending: 1, projectId: 1 });
+work.index({ workspaceId: 1, projectId: 1, userId: 1 });
 const event = new mongoose.Schema({
   workspaceId: id,
   actorId: id,
@@ -52,5 +53,6 @@ const event = new mongoose.Schema({
 });
 event.index({ workspaceId: 1, actorId: 1, requestId: 1 }, { unique: true });
 event.index({ workspaceId: 1, sessionId: 1, at: 1 });
+event.index({ workspaceId: 1, at: -1 });
 export const WorkSession = mongoose.models.WorkSession || mongoose.model("WorkSession", work);
 export const WorkEvent = mongoose.models.WorkEvent || mongoose.model("WorkEvent", event);

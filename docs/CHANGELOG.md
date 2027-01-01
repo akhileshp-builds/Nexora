@@ -1,5 +1,10 @@
 # Nexora changelog
 
+## Phase 14 • Navigation and activity
+
+- Added personal stars, bounded recent history, workspace activity and expanded project history.
+- Extended keyboard search to authorized tasks, registry contents, folders and conversations.
+
 ## Phase 13 • Resources and spreadsheet management
 
 - Added workspace and project registries with typed cells, folders, access modes, version checks and change history.

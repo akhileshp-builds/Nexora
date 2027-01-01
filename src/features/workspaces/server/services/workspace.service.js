@@ -177,7 +177,12 @@ async function grant(workspaceId, user, command, session) {
   const member = await Membership.findOneAndUpdate(
     scope,
     {
-      $set: { role: invitation.role, permissions: invitation.permissions, status: "active" },
+      $set: {
+        joinedAt: new Date(),
+        role: invitation.role,
+        permissions: invitation.permissions,
+        status: "active",
+      },
       $inc: { version: 1 },
     },
     { session, upsert: true, returnDocument: "after" },

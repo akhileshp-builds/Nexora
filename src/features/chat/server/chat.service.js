@@ -19,7 +19,7 @@ const check = (ok, code = "NOT_FOUND") => {
 };
 const mine = (row, id) => row.people.find((p) => String(p.userId) === id);
 const other = (row, id) => row.people.find((p) => String(p.userId) !== id);
-const audience = (workspaceId, actor) => ({
+export const audience = (workspaceId, actor) => ({
   workspaceId,
   people: { $elemMatch: { userId: actor.userId, generation: actor.generation } },
 });

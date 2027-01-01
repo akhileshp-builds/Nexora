@@ -4,6 +4,7 @@ import { sheet, types } from "../schemas/sheet.schema";
 import { request } from "../client";
 import { delimited, excel, importFile } from "../exchange";
 import { field, Folders } from "./controls";
+import { Favorite, ResourceLink } from "@/features/discovery/components/Library";
 import Grid from "./Grid";
 export default function Editor({ api, item, folders, back, reload }) {
   const { name, folderId, access, columns, attachments, rows } = item;
@@ -102,6 +103,7 @@ export default function Editor({ api, item, folders, back, reload }) {
   return (
     <>
       <header className="flex flex-wrap items-center gap-2">
+        {!item.archived && <Favorite kind="sheet" id={item._id} track />}
         <Button variant="outline" onClick={back} disabled={dirty}>
           All sheets
         </Button>
@@ -255,19 +257,21 @@ export default function Editor({ api, item, folders, back, reload }) {
           </label>
         )}
       </div>
-      <Grid draft={draft} update={update} editable={item.edit} notify={setNotice} />
+      <Grid
+        sheetId={!item.archived && !dirty ? item._id : null}
+        draft={draft}
+        update={update}
+        editable={item.edit}
+        notify={setNotice}
+      />
       <details className="rounded-[10px] border bg-card p-3">
         <summary>Attachments ({draft.attachments.length})</summary>
         {draft.attachments.map((link, i) => (
           <div key={i} className="flex gap-2 py-2">
-            <a
-              className="break-all text-primary underline"
-              href={link}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <ResourceLink id={item._id} link={link} className="break-all text-primary underline">
               {link}
-            </a>
+            </ResourceLink>
+            {!dirty && !item.archived && <Favorite kind="resource" id={item._id} link={link} />}
             {item.edit && (
               <button
                 onClick={() => update({ attachments: draft.attachments.filter((_, j) => j !== i) })}

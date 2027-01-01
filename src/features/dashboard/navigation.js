@@ -12,6 +12,7 @@ export const sections = {
   calendar: "Calendar",
   starred: "Starred",
   recents: "Recents",
+  activity: "Activity",
   admin: "Admin",
   settings: "Settings",
 };

@@ -108,11 +108,14 @@ function folderPath(folder, folders) {
   }
   return names.join(" / ");
 }
+import { Discovery, Favorite } from "@/features/discovery/components/Library";
 import Resources from "@/features/resources/components/Resources";
 import ProjectChat from "@/features/chat/components/ProjectChat";
 import TaskPanel from "@/features/tasks/components/TaskPanel";
 export default function ProjectConsole({
   initialTask,
+  initialSheet,
+  initialFolder,
   workspaceId,
   projects,
   folders,
@@ -121,7 +124,9 @@ export default function ProjectConsole({
 }) {
   const router = useRouter();
   const [panel, setPanel] = useState(null);
-  const [tab, setTab] = useState(initialTask ? "Task List" : "Overview");
+  const [tab, setTab] = useState(
+    initialTask ? "Task List" : initialSheet || initialFolder ? "Resources" : "Overview",
+  );
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("recent");
@@ -223,6 +228,7 @@ export default function ProjectConsole({
             key={f._id}
           >
             <span className="break-all">{folderPath(f, resourceFolders)}</span>
+            {!project?.archivedAt && <Favorite kind="folder" id={f._id} />}
             {(project ? editable : canCreate) && (
               <Button variant="outline" onClick={() => open("folder", f)}>
                 Edit / move
@@ -244,6 +250,7 @@ export default function ProjectConsole({
           </Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="mr-auto break-all text-2xl font-semibold">{project.name}</h1>
+            {!project.archivedAt && <Favorite kind="project" id={project._id} track />}
             {editable && <Button onClick={() => open("project")}>Edit project</Button>}
             {lead && (
               <Button
@@ -339,23 +346,15 @@ export default function ProjectConsole({
             <div className="grid min-w-0 gap-4">
               {folderList}
               <Resources
+                initialSheet={initialSheet}
+                initialFolder={initialFolder}
                 key={project._id + JSON.stringify(resourceFolders)}
                 workspaceId={workspaceId}
                 projectId={project._id}
               />
             </div>
           ) : tab === "Activity History" ? (
-            <Card className="space-y-2 p-4">
-              {detail.activity.length ? (
-                detail.activity.map((a) => (
-                  <p key={a._id} className="border-b py-2 text-sm">
-                    {a.event} · {a.createdAt.slice(0, 19).replace("T", " ")} UTC
-                  </p>
-                ))
-              ) : (
-                <p>No activity yet.</p>
-              )}
-            </Card>
+            <Discovery view="activity" projectId={project._id} />
           ) : tab === "Project Chat" ? (
             <ProjectChat projectId={project._id} />
           ) : (

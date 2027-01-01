@@ -1,5 +1,9 @@
 # MongoDB logical model
 
+## Phase 14 implementation
+
+Library has one unique record per workspaceId, userId and membership generation. Transactional writes serialize through its revision counter and replace repeated references by kind, id and optional link. Bounded arrays store personal star and recent timestamps. Membership joinedAt records invitation acceptance. Task title, project work-session and event time indexes supplement existing scope indexes. Activity reads business records separately from security audit logs. See [discovery limits](DISCOVERY.md).
+
 ## Phase 13 implementation
 
 The [bounded registry](RESOURCES.md) supersedes the proposed sparse cell layout below. Sheets store scope, creator generation, folder, name, access, archive flag, column definitions, attachment links, row count and version. The scope and archive index orders by update time. SheetRow documents store bounded values with a unique workspace, project, sheet and zero-based position key. SheetRevision records actor, action, row count and timestamps with a unique version per scoped sheet. A sheet-level version protects batched row updates, including truncation and reordering.
